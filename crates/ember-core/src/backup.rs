@@ -56,6 +56,14 @@ pub trait BackupStore {
     fn remove(&mut self, tweak_id: &str) -> Result<(), Error>;
 }
 
+/// `%LOCALAPPDATA%\Ember\backups`, or `./backups` when the variable is missing.
+pub fn default_dir() -> PathBuf {
+    let base = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    base.join("Ember").join("backups")
+}
+
 /// Backups as one JSON file per tweak in a folder.
 #[derive(Debug, Clone)]
 pub struct FileStore {
@@ -69,10 +77,11 @@ impl FileStore {
 
     /// `%LOCALAPPDATA%\Ember\backups`, or `./backups` when the variable is missing.
     pub fn default_location() -> Self {
-        let base = std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("."));
-        Self::new(base.join("Ember").join("backups"))
+        Self::new(default_dir())
+    }
+
+    pub fn dir(&self) -> &std::path::Path {
+        &self.dir
     }
 
     fn file(&self, tweak_id: &str) -> PathBuf {
