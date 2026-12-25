@@ -156,11 +156,14 @@ fn run_toggle(ui: &AppWindow, state: &Rc<RefCell<State>>, id: &str) {
         };
         let message = match &result {
             Ok(out) => {
-                if out.restart_explorer {
-                    system::restart_explorer();
-                }
+                let shell_ok = !out.restart_explorer || system::restart_explorer();
                 let verb = if applying { "aplicado" } else { "revertido" };
                 let mut m = format!("{}: {verb}.", tweak.title);
+                if !shell_ok {
+                    m.push_str(
+                        " Explorer no volvió a arrancar: ábrelo con Ctrl+Mayús+Esc > Ejecutar > explorer.",
+                    );
+                }
                 if !applying && out.from_backup {
                     m.push_str(" Se restauraron tus valores anteriores.");
                 }

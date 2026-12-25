@@ -65,16 +65,21 @@ fn run(args: &[String]) -> Result<(), String> {
                 engine.revert(t)
             }
             .map_err(|e| e.to_string())?;
-            if out.restart_explorer {
-                system::restart_explorer();
+            if out.restart_explorer && !system::restart_explorer() {
+                eprintln!(
+                    "aviso: Explorer no volvió a arrancar; ábrelo con Ctrl+Mayús+Esc > Ejecutar > explorer"
+                );
             }
             println!(
                 "{}: {}",
                 t.title,
                 if cmd == "apply" { "aplicado" } else { "revertido" }
             );
-            for w in &out.warnings {
+            for w in out.warnings.iter().take(5) {
                 eprintln!("aviso: {w}");
+            }
+            if out.warnings.len() > 5 {
+                eprintln!("aviso: y {} más", out.warnings.len() - 5);
             }
             if out.reboot_required {
                 println!("Reinicia el PC para que el cambio surta efecto.");
