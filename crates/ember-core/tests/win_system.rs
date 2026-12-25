@@ -2,7 +2,7 @@
 #![cfg(windows)]
 
 use ember_core::backup::MemStore;
-use ember_core::registry::{RawValue, RegPath, Registry, WinRegistry};
+use ember_core::registry::{RawValue, RegPath, Registry, WinSystem};
 use ember_core::{Engine, Status, Tweak};
 
 #[test]
@@ -27,20 +27,38 @@ fn apply_and_revert_on_the_real_registry() {
     );
     let tweak: Tweak = toml::from_str(&src).unwrap();
     let root_path: RegPath = root.parse().unwrap();
-    let mut e = Engine::new(WinRegistry, MemStore::default());
+    let mut e = Engine::new(WinSystem, MemStore::default());
 
     assert_eq!(e.status(&tweak).unwrap(), Status::NotApplied);
     e.apply(&tweak).unwrap();
     assert_eq!(e.status(&tweak).unwrap(), Status::Applied);
-    let text = e.registry.get(&tweak.registry[1].path, "Text").unwrap().unwrap();
+    let text = e.sys.get(&tweak.registry[1].path, "Text").unwrap().unwrap();
     assert_eq!(text, RawValue::from(&tweak.registry[1].value));
 
     e.revert(&tweak).unwrap();
-    assert!(
-        !e.registry.key_exists(&root_path).unwrap(),
-        "created key left behind"
-    );
+    assert!(!e.sys.key_exists(&root_path).unwrap(), "created key left behind");
 
     // Cleanup in case an assertion above failed halfway.
-    let _ = WinRegistry.delete_key(&root_path);
+    let _ = WinSystem.delete_key(&root_path);
+}
+
+/// Read-only: lists services and reads a start type through the SCM.
+#[test]
+fn reads_real_services() {
+    use ember_core::services::Services;
+    let names = WinSystem.service_names().unwrap();
+    assert!(names.len() > 50, "only {} services", names.len());
+    assert!(names.iter().any(|n| n.eq_ignore_ascii_case("EventLog")));
+    assert!(WinSystem.start_type("EventLog").unwrap().is_some());
+    assert_eq!(WinSystem.start_type("EmberNoSuchService").unwrap(), None);
+}
+
+/// Read-only: the active plan is one of the listed plans.
+#[test]
+fn reads_real_power_plans() {
+    use ember_core::power::Power;
+    let active = WinSystem.active_scheme().unwrap();
+    assert_eq!(active.len(), 36, "{active}");
+    let schemes = WinSystem.schemes().unwrap();
+    assert!(schemes.contains(&active), "{active} not in {schemes:?}");
 }
