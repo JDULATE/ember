@@ -1,0 +1,326 @@
+import { LineEdit, ScrollView } from "std-widgets.slint";
+
+export struct TweakItem {
+    id: string,
+    title: string,
+    description: string,
+    categories: string,
+    // 0 safe, 1 caution, 2 danger
+    risk: int,
+    // 0 not applied, 1 partial, 2 applied
+    status: int,
+    status-text: string,
+    needs-admin: bool,
+    reboot: bool,
+    recommended: bool,
+    busy: bool,
+}
+
+global Palette {
+    out property <color> bg: #121214;
+    out property <color> panel: #1a1a1e;
+    out property <color> card: #202026;
+    out property <color> card-hover: #26262e;
+    out property <color> border: #2e2e38;
+    out property <color> text: #ececf1;
+    out property <color> muted: #9a9aa8;
+    out property <color> accent: #ff7a3d;
+    out property <color> ok: #3ecf8e;
+    out property <color> warn: #f5b84a;
+    out property <color> danger: #f25f5c;
+}
+
+component Pill inherits Rectangle {
+    in property <string> text;
+    in property <color> tone;
+    height: 20px;
+    width: label.preferred-width + 14px;
+    border-radius: 10px;
+    background: tone.transparentize(0.82);
+    label := Text {
+        text: root.text;
+        color: root.tone;
+        font-size: 11px;
+        font-weight: 600;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+}
+
+component ActionButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: true;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: 110px;
+    height: 34px;
+    border-radius: 8px;
+    opacity: enabled ? 1 : 0.4;
+    background: primary
+        ? (touch.pressed ? Palette.accent.darker(0.2) : touch.has-hover ? Palette.accent.brighter(0.1) : Palette.accent)
+        : (touch.pressed ? Palette.border.darker(0.2) : touch.has-hover ? Palette.border.brighter(0.2) : Palette.border);
+    animate background { duration: 120ms; }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    Text {
+        text: root.text;
+        color: root.primary ? #1a1210 : Palette.text;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component NavItem inherits Rectangle {
+    in property <string> text;
+    in property <int> count;
+    in property <bool> selected;
+    callback clicked;
+    height: 34px;
+    border-radius: 8px;
+    background: selected ? Palette.accent.transparentize(0.85) : touch.has-hover ? Palette.card : transparent;
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.text;
+            color: root.selected ? Palette.accent : Palette.text;
+            vertical-alignment: center;
+            font-size: 13px;
+        }
+        Text {
+            text: root.count;
+            color: Palette.muted;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            font-size: 12px;
+        }
+    }
+}
+
+component TweakCard inherits Rectangle {
+    in property <TweakItem> item;
+    in property <bool> elevated;
+    callback toggle(string);
+    property <bool> locked: item.needs-admin && !elevated;
+    border-radius: 12px;
+    background: touch.has-hover ? Palette.card-hover : Palette.card;
+    border-width: 1px;
+    border-color: item.status == 2 ? Palette.ok.transparentize(0.6) : Palette.border;
+    touch := TouchArea { }
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 16px;
+        VerticalLayout {
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text {
+                    text: item.title;
+                    color: Palette.text;
+                    font-size: 15px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                if item.recommended: Pill { text: "Recomendado"; tone: Palette.accent; }
+                if item.risk == 1: Pill { text: "Precaución"; tone: Palette.warn; }
+                if item.risk == 2: Pill { text: "Peligroso"; tone: Palette.danger; }
+            }
+            Text {
+                text: item.description;
+                color: Palette.muted;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Pill {
+                    text: item.status-text;
+                    tone: item.status == 2 ? Palette.ok : item.status == 1 ? Palette.warn : Palette.muted;
+                }
+                if item.reboot: Pill { text: "Requiere reiniciar"; tone: Palette.muted; }
+                if item.needs-admin: Pill { text: "Admin"; tone: Palette.muted; }
+                Text {
+                    text: item.categories;
+                    color: Palette.muted.transparentize(0.3);
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            ActionButton {
+                text: item.busy ? "…" : item.status == 2 ? "Revertir" : "Aplicar";
+                primary: item.status != 2;
+                enabled: !item.busy && !root.locked;
+                clicked => { root.toggle(item.id); }
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Ember";
+    icon: @image-url("icon.png");
+    preferred-width: 1080px;
+    preferred-height: 720px;
+    min-width: 760px;
+    min-height: 480px;
+    background: Palette.bg;
+    default-font-family: "Segoe UI Variable Text";
+
+    in property <[TweakItem]> tweaks;
+    in property <[string]> categories;
+    in property <[int]> category-counts;
+    in-out property <int> selected-category: 0;
+    in-out property <string> search;
+    in property <string> message;
+    in property <bool> elevated;
+    in property <int> applied-count;
+    in property <int> total-count;
+    // Confirmation dialog for risky tweaks.
+    in property <bool> confirm-open;
+    in property <string> confirm-title;
+    in property <string> confirm-text;
+
+    callback toggle(string);
+    callback filter-changed();
+    callback confirm(bool);
+
+    HorizontalLayout {
+        // Sidebar
+        Rectangle {
+            width: 220px;
+            background: Palette.panel;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 4px;
+                HorizontalLayout {
+                    padding-bottom: 18px;
+                    spacing: 10px;
+                    Image { source: @image-url("icon.png"); width: 28px; height: 28px; }
+                    Text {
+                        text: "Ember";
+                        color: Palette.text;
+                        font-size: 20px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+                for name[i] in root.categories: NavItem {
+                    text: name;
+                    count: root.category-counts[i];
+                    selected: i == root.selected-category;
+                    clicked => {
+                        root.selected-category = i;
+                        root.filter-changed();
+                    }
+                }
+                Rectangle { }
+                Text {
+                    text: root.applied-count + " de " + root.total-count + " aplicados";
+                    color: Palette.muted;
+                    font-size: 12px;
+                }
+                Text {
+                    text: root.elevated ? "Administrador" : "Sin permisos de administrador";
+                    color: root.elevated ? Palette.ok : Palette.warn;
+                    font-size: 12px;
+                }
+            }
+        }
+
+        // Main area
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            LineEdit {
+                placeholder-text: "Buscar tweaks…";
+                text <=> root.search;
+                edited => { root.filter-changed(); }
+            }
+            if !root.elevated: Rectangle {
+                height: 38px;
+                border-radius: 8px;
+                background: Palette.warn.transparentize(0.85);
+                Text {
+                    x: 12px;
+                    text: "Abre Ember como administrador para aplicar los tweaks marcados como Admin.";
+                    color: Palette.warn;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    height: parent.height;
+                }
+            }
+            ScrollView {
+                VerticalLayout {
+                    spacing: 10px;
+                    padding-right: 12px;
+                    for t in root.tweaks: TweakCard {
+                        item: t;
+                        elevated: root.elevated;
+                        toggle(id) => { root.toggle(id); }
+                    }
+                    if root.tweaks.length == 0: Text {
+                        text: "No hay tweaks que coincidan con la búsqueda.";
+                        color: Palette.muted;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+            Text {
+                text: root.message;
+                color: Palette.muted;
+                font-size: 12px;
+                height: 16px;
+            }
+        }
+    }
+
+    // Confirmation overlay
+    if root.confirm-open: Rectangle {
+        background: #000000a0;
+        TouchArea { }
+        Rectangle {
+            width: 440px;
+            height: dialog.preferred-height;
+            border-radius: 14px;
+            background: Palette.panel;
+            border-width: 1px;
+            border-color: Palette.warn.transparentize(0.5);
+            dialog := VerticalLayout {
+                padding: 22px;
+                spacing: 14px;
+                Text {
+                    text: root.confirm-title;
+                    color: Palette.text;
+                    font-size: 17px;
+                    font-weight: 700;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.confirm-text;
+                    color: Palette.muted;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 10px;
+                    ActionButton { text: "Cancelar"; primary: false; clicked => { root.confirm(false); } }
+                    ActionButton { width: 150px; text: "Aplicar igualmente"; clicked => { root.confirm(true); } }
+                }
+            }
+        }
+    }
+}
