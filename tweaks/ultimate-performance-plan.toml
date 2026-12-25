@@ -1,0 +1,11 @@
+id = "ultimate-performance-plan"
+title = "Plan de energía Máximo rendimiento"
+description = "Activa el plan oculto Ultimate Performance: la CPU no baja de frecuencia y los discos no se suspenden. Consume más energía; en portátiles con batería no conviene."
+category = ["Performance", "Gaming"]
+risk = "safe"
+recommended = true
+credit = "Sparkle (tweaks/ultimate-performance-plan)"
+
+# Created from Windows' hidden template if it is missing; reverting goes back to
+# the plan you had and deletes the copy Ember made.
+power_plan = "ultimate"
