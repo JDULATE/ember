@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::registry::{RawValue, RegPath};
+use crate::services::StartType;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackupEntry {
@@ -21,11 +22,32 @@ pub struct BackupEntry {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServiceBackup {
+    pub name: String,
+    pub previous: StartType,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PowerBackup {
+    /// The plan that was active before the tweak.
+    pub previous_active: String,
+    /// A plan the tweak created, deleted again on revert.
+    #[serde(default)]
+    pub created: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Backup {
     pub tweak_id: String,
     /// Seconds since the Unix epoch.
     pub created_at: u64,
+    /// Registry values.
+    #[serde(default)]
     pub entries: Vec<BackupEntry>,
+    #[serde(default)]
+    pub services: Vec<ServiceBackup>,
+    #[serde(default)]
+    pub power: Option<PowerBackup>,
 }
 
 pub trait BackupStore {
@@ -126,6 +148,14 @@ mod tests {
                 }),
                 created_key: None,
             }],
+            services: vec![ServiceBackup {
+                name: "BITS".into(),
+                previous: StartType::AutomaticDelayed,
+            }],
+            power: Some(PowerBackup {
+                previous_active: "a".into(),
+                created: None,
+            }),
         };
         assert_eq!(store.load("t").unwrap(), None);
         store.save(&b).unwrap();

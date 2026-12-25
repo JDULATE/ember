@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::registry::RegPath;
+use crate::services::StartType;
 
 /// How risky a tweak is for the average user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -57,6 +58,26 @@ pub struct RegOp {
     pub on_revert: OnRevert,
 }
 
+/// One service whose start type a tweak changes.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ServiceOp {
+    /// Service name; a trailing `*` matches per-user instances such as `CDPUserSvc_*`.
+    pub name: String,
+    pub startup: StartType,
+    /// Windows' default, used to revert when no backup exists.
+    #[serde(default)]
+    pub revert: Option<StartType>,
+}
+
+/// A power plan a tweak activates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PowerPlan {
+    /// Ultimate Performance, created from Windows' hidden template if missing.
+    Ultimate,
+}
+
 /// A tweak, loaded from one TOML file.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -79,11 +100,21 @@ pub struct Tweak {
     pub credit: Option<String>,
     #[serde(default)]
     pub registry: Vec<RegOp>,
+    #[serde(default)]
+    pub services: Vec<ServiceOp>,
+    #[serde(default)]
+    pub power_plan: Option<PowerPlan>,
 }
 
 impl Tweak {
-    /// True when any operation writes outside the current user's hive.
+    /// True when any operation writes outside the current user's hive or
+    /// changes services, which only administrators may do.
     pub fn needs_admin(&self) -> bool {
-        self.registry.iter().any(|op| op.path.hive.needs_admin())
+        !self.services.is_empty() || self.registry.iter().any(|op| op.path.hive.needs_admin())
+    }
+
+    /// True when the tweak does nothing at all.
+    pub fn is_empty(&self) -> bool {
+        self.registry.is_empty() && self.services.is_empty() && self.power_plan.is_none()
     }
 }
