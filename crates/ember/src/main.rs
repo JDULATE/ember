@@ -162,6 +162,12 @@ fn run_toggle(ui: &AppWindow, state: &Rc<RefCell<State>>, id: &str) {
                 if !applying && out.from_backup {
                     m.push_str(" Se restauraron tus valores anteriores.");
                 }
+                if !out.warnings.is_empty() {
+                    m.push_str(&format!(
+                        " Windows no dejó cambiar {} servicio(s) protegido(s); el resto sí se aplicó.",
+                        out.warnings.len()
+                    ));
+                }
                 if out.reboot_required {
                     m.push_str(" Reinicia el PC para que surta efecto.");
                 }

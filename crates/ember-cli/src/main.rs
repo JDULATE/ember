@@ -68,6 +68,9 @@ fn run(args: &[String]) -> Result<(), String> {
                 t.title,
                 if cmd == "apply" { "aplicado" } else { "revertido" }
             );
+            for w in &out.warnings {
+                eprintln!("aviso: {w}");
+            }
             if out.reboot_required {
                 println!("Reinicia el PC para que el cambio surta efecto.");
             }
