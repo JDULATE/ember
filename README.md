@@ -15,10 +15,10 @@ Ember es una reescritura inspirada en [Sparkle](https://github.com/thedogecraft/
 
 Las cifras de Ember son de una compilación de depuración en un equipo de prueba; la de release es más rápida.
 
-## Qué hace hoy (fase 1)
+## Qué hace hoy
 
-- 22 tweaks de registro aplicados con la API de Windows, sin PowerShell.
-- Antes de aplicar guarda los valores exactos que tenías (en `%LOCALAPPDATA%\Ember\backups`), y al revertir los restaura, borrando también las claves que el tweak creó.
+- 24 tweaks aplicados con la API de Windows, sin PowerShell: 22 de registro, unos 280 servicios en inicio manual (Service Control Manager) y el plan Máximo rendimiento (`powrprof`).
+- Antes de aplicar guarda los valores exactos que tenías: valores del registro, tipo de inicio de cada servicio y plan de energía activo (en `%LOCALAPPDATA%\Ember\backups`), y al revertir los restaura, borrando también las claves que el tweak creó.
 - Si una escritura falla a medias, deshace lo ya escrito.
 - Detecta qué tweaks ya están aplicados leyendo el registro.
 - Los tweaks de riesgo piden confirmación; los que tocan HKLM requieren administrador.
@@ -61,10 +61,21 @@ revert = { string = "400" }   # valor de Windows si no hay copia de seguridad
 # on_revert = "delete-key"    # o borrar la clave entera al revertir
 ```
 
+Un tweak también puede cambiar servicios o activar un plan de energía:
+
+```toml
+services = [
+    # automatic | automatic-delayed | manual | disabled; "*" final para servicios por usuario
+    { name = "DiagTrack", startup = "disabled", revert = "automatic" },
+    { name = "CDPUserSvc_*", startup = "manual", revert = "automatic" },
+]
+power_plan = "ultimate"
+```
+
 ## Hoja de ruta
 
 1. ~~Tweaks de registro nativos con copia de seguridad~~ (fase 1)
-2. Servicios, plan de energía, DNS y limpiador de archivos temporales en nativo
+2. ~~Servicios y plan de energía en nativo~~ (fase 2a); DNS y limpiador de archivos temporales (fase 2b)
 3. Tweaks complejos (Edge, OneDrive, apps Appx, telemetría): primero con PowerShell aislado y después en nativo
 4. Punto de restauración del sistema antes de aplicar, instalador y actualizaciones
 
