@@ -1,0 +1,6 @@
+Ember is a Rust rewrite inspired by Sparkle
+(https://github.com/thedogecraft/sparkle), licensed under GPL-3.0.
+
+The tweak definitions in tweaks/ are derived from Sparkle's tweaks/ folder.
+Some of those tweaks credit their original authors (for example Chris Titus
+Tech); those credits are kept in the corresponding definition files.
