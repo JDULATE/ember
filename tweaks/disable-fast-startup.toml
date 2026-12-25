@@ -1,0 +1,13 @@
+id = "disable-fast-startup"
+title = "Desactivar el inicio rápido"
+description = "Hace que apagar sea un apagado completo. Evita problemas con controladores y arranque dual."
+category = ["Performance", "General"]
+risk = "safe"
+reboot_required = true
+credit = "Sparkle (tweaks/disable-fast-startup)"
+
+[[registry]]
+path = 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power'
+name = "HiberbootEnabled"
+value = { dword = 0 }
+revert = { dword = 1 }

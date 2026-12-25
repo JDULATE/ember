@@ -1,0 +1,13 @@
+id = "set-time-utc"
+title = "Reloj del hardware en UTC"
+description = "Hace que Windows lea el reloj del hardware como UTC, igual que Linux. Úsalo solo con arranque dual: en un PC solo con Windows la hora se desfasa."
+category = ["General"]
+risk = "caution"
+reboot_required = true
+credit = "Sparkle (tweaks/set-time-utc)"
+
+[[registry]]
+path = 'HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation'
+name = "RealTimeIsUniversal"
+value = { dword = 1 }
+revert = { dword = 0 }

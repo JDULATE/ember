@@ -1,0 +1,11 @@
+id = "disable-consumer-features"
+title = "Desactivar las funciones de consumidor"
+description = "Evita que Windows instale por su cuenta apps y juegos sugeridos."
+category = ["Privacy"]
+risk = "safe"
+credit = "Sparkle (tweaks/disable-consumer-features), originally by Chris Titus Tech"
+
+[[registry]]
+path = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent'
+name = "DisableWindowsConsumerFeatures"
+value = { dword = 1 }

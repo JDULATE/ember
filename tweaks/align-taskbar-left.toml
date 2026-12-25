@@ -1,0 +1,12 @@
+id = "align-taskbar-left"
+title = "Alinear la barra de tareas a la izquierda"
+description = "Coloca el botón de inicio y los iconos a la izquierda, como en Windows 10."
+category = ["General", "Appearance"]
+risk = "safe"
+credit = "Sparkle (tweaks/align-taskbar-left)"
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "TaskbarAl"
+value = { dword = 0 }
+revert = { dword = 1 }

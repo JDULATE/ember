@@ -1,0 +1,19 @@
+id = "enable-dark-mode"
+title = "Activar el modo oscuro"
+description = "Pone en oscuro el sistema y las apps. Funciona también en Windows sin activar."
+category = ["General", "Appearance"]
+risk = "safe"
+restart_explorer = true
+credit = "Sparkle (tweaks/enable-dark-mode)"
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+name = "AppsUseLightTheme"
+value = { dword = 0 }
+revert = { dword = 1 }
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+name = "SystemUsesLightTheme"
+value = { dword = 0 }
+revert = { dword = 1 }

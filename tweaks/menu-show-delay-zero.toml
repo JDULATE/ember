@@ -1,0 +1,12 @@
+id = "menu-show-delay-zero"
+title = "Menús sin retraso"
+description = "Los submenús se abren al instante en lugar de esperar 400 ms."
+category = ["Performance", "Appearance"]
+risk = "safe"
+credit = "Sparkle (tweaks/menu-show-delay-zero)"
+
+[[registry]]
+path = 'HKCU\Control Panel\Desktop'
+name = "MenuShowDelay"
+value = { string = "0" }
+revert = { string = "400" }

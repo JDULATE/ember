@@ -1,0 +1,13 @@
+id = "show-seconds-in-system-clock"
+title = "Segundos en el reloj de la barra de tareas"
+description = "Muestra los segundos en el reloj de la barra de tareas."
+category = ["Appearance", "General"]
+risk = "safe"
+restart_explorer = true
+credit = "Sparkle (tweaks/show-seconds-in-system-clock)"
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ShowSecondsInSystemClock"
+value = { dword = 1 }
+revert = { dword = 0 }

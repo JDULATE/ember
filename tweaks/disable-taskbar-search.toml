@@ -1,0 +1,13 @@
+id = "disable-taskbar-search"
+title = "Ocultar la búsqueda de la barra de tareas"
+description = "Quita el cuadro de búsqueda de la barra. Sigues pudiendo buscar escribiendo en el menú Inicio."
+category = ["General", "Appearance"]
+risk = "safe"
+restart_explorer = true
+credit = "Sparkle (tweaks/disable-taskbar-seach)"
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Search'
+name = "SearchboxTaskbarMode"
+value = { dword = 0 }
+revert = { dword = 2 }

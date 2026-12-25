@@ -1,0 +1,18 @@
+id = "enable-game-mode"
+title = "Activar el modo de juego"
+description = "Windows da prioridad al juego activo y pausa tareas de fondo como Windows Update."
+category = ["General", "Performance", "Gaming"]
+risk = "safe"
+credit = "Sparkle (tweaks/enable-game-mode)"
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\GameBar'
+name = "AllowAutoGameMode"
+value = { dword = 1 }
+revert = { dword = 0 }
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\GameBar'
+name = "AutoGameModeEnabled"
+value = { dword = 1 }
+revert = { dword = 0 }

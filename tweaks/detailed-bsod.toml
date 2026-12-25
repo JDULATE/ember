@@ -1,0 +1,19 @@
+id = "detailed-bsod"
+title = "Pantalla azul detallada"
+description = "Muestra los parámetros técnicos del error en la pantalla azul en lugar de la carita triste."
+category = ["General"]
+risk = "safe"
+reboot_required = true
+credit = "Sparkle (tweaks/detailed-bsod)"
+
+[[registry]]
+path = 'HKLM\SYSTEM\CurrentControlSet\Control\CrashControl'
+name = "DisplayParameters"
+value = { dword = 1 }
+revert = { dword = 0 }
+
+[[registry]]
+path = 'HKLM\SYSTEM\CurrentControlSet\Control\CrashControl'
+name = "DisableEmoticon"
+value = { dword = 1 }
+revert = { dword = 0 }

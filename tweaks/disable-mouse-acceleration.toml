@@ -1,0 +1,24 @@
+id = "disable-mouse-acceleration"
+title = "Desactivar la aceleración del ratón"
+description = "El cursor se mueve siempre lo mismo por cada centímetro de ratón. Ideal para juegos."
+category = ["Performance", "Gaming"]
+risk = "safe"
+credit = "Sparkle (tweaks/disable-mouse-acceleration)"
+
+[[registry]]
+path = 'HKCU\Control Panel\Mouse'
+name = "MouseSpeed"
+value = { string = "0" }
+revert = { string = "1" }
+
+[[registry]]
+path = 'HKCU\Control Panel\Mouse'
+name = "MouseThreshold1"
+value = { string = "0" }
+revert = { string = "6" }
+
+[[registry]]
+path = 'HKCU\Control Panel\Mouse'
+name = "MouseThreshold2"
+value = { string = "0" }
+revert = { string = "10" }

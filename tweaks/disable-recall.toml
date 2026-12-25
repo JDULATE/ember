@@ -1,0 +1,12 @@
+id = "disable-recall"
+title = "Desactivar Windows Recall"
+description = "Bloquea por directiva Recall, que guarda capturas de lo que haces. No desinstala el componente: eso llegará en una fase posterior."
+category = ["Privacy", "AI"]
+risk = "safe"
+reboot_required = true
+credit = "Sparkle (tweaks/disable-recall)"
+
+[[registry]]
+path = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'
+name = "AllowRecallEnablement"
+value = { dword = 0 }

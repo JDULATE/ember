@@ -1,0 +1,19 @@
+id = "24-hour-clock"
+title = "Reloj de 24 horas"
+description = "Muestra la hora en formato de 24 horas en la barra de tareas y en el sistema."
+category = ["General", "Appearance"]
+risk = "safe"
+restart_explorer = true
+credit = "Sparkle (tweaks/24-hour-clock)"
+
+[[registry]]
+path = 'HKCU\Control Panel\International'
+name = "sShortTime"
+value = { string = "HH:mm" }
+revert = { string = "h:mm tt" }
+
+[[registry]]
+path = 'HKCU\Control Panel\International'
+name = "sTimeFormat"
+value = { string = "HH:mm:ss" }
+revert = { string = "h:mm:ss tt" }

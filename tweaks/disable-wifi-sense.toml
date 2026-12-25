@@ -1,0 +1,18 @@
+id = "disable-wifi-sense"
+title = "Desactivar Wi-Fi Sense"
+description = "Impide conectarse a puntos de acceso sugeridos y compartir información de redes."
+category = ["Privacy", "Network", "General"]
+risk = "safe"
+credit = "Sparkle (tweaks/disable-wifi-sense)"
+
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\PolicyManager\default\WiFi\AllowWiFiHotSpotReporting'
+name = "Value"
+value = { dword = 0 }
+revert = { dword = 1 }
+
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\PolicyManager\default\WiFi\AllowAutoConnectToWiFiSenseHotspots'
+name = "Value"
+value = { dword = 0 }
+revert = { dword = 1 }
