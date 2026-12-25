@@ -2,9 +2,14 @@
 
 use std::process::ExitCode;
 
-use ember_core::{Status, Tweak, catalog, system};
+use std::time::Duration;
 
-const USAGE: &str = "uso: ember-cli list | status <id> | apply <id> | revert <id>";
+use ember_core::cleaner::{self, human};
+use ember_core::{Status, Tweak, catalog, dns, system};
+
+const USAGE: &str = "uso: ember-cli list | status <id> | apply <id> | revert <id>
+       ember-cli clean [scan | <objetivo>...]
+       ember-cli dns [list | bench | set <proveedor|auto>]";
 
 fn find<'a>(tweaks: &'a [Tweak], id: &str) -> Result<&'a Tweak, String> {
     tweaks
@@ -74,6 +79,90 @@ fn run(args: &[String]) -> Result<(), String> {
             if out.reboot_required {
                 println!("Reinicia el PC para que el cambio surta efecto.");
             }
+            Ok(())
+        }
+        [cmd, rest @ ..] if cmd == "clean" => run_clean(rest),
+        [cmd, rest @ ..] if cmd == "dns" => run_dns(rest),
+        _ => Err(USAGE.into()),
+    }
+}
+
+fn run_clean(args: &[String]) -> Result<(), String> {
+    let targets = cleaner::targets();
+    if args.is_empty() || args[0] == "scan" {
+        let mut total = 0;
+        for t in &targets {
+            let r = cleaner::measure(t);
+            total += r.bytes;
+            println!(
+                "{:<16} {:>10}  {} archivos  {}",
+                t.id,
+                human(r.bytes),
+                r.files,
+                t.title
+            );
+        }
+        println!("{:<16} {:>10}", "total", human(total));
+        return Ok(());
+    }
+    for id in args {
+        let t = targets
+            .iter()
+            .find(|t| t.id == id.as_str())
+            .ok_or_else(|| format!("no existe el objetivo {id:?}"))?;
+        if t.needs_admin && !system::is_elevated() {
+            eprintln!("{id}: requiere administrador, se limpiará solo lo accesible");
+        }
+        let r = cleaner::clean(t);
+        println!(
+            "{id}: liberados {} ({} archivos, {} omitidos)",
+            human(r.bytes),
+            r.files,
+            r.skipped
+        );
+    }
+    Ok(())
+}
+
+fn run_dns(args: &[String]) -> Result<(), String> {
+    match args {
+        [] => run_dns(&["list".to_string()]),
+        [c] if c == "list" => {
+            for a in dns::adapters().map_err(|e| e.to_string())? {
+                let who = dns::identify(&a.servers).map_or("otro", |p| p.name);
+                let mode = if a.manual { "manual" } else { "automático" };
+                let servers: Vec<String> = a.servers.iter().map(|s| s.to_string()).collect();
+                println!("{} [{mode}, {who}]: {}", a.name, servers.join(", "));
+            }
+            Ok(())
+        }
+        [c] if c == "bench" => {
+            let mut results = dns::benchmark(Duration::from_millis(1500));
+            results.sort_by_key(|(_, t)| t.unwrap_or(Duration::MAX));
+            for (id, t) in results {
+                let name = dns::provider(id).map_or(id, |p| p.name);
+                match t {
+                    Some(t) => println!("{:>6.1} ms  {name}", t.as_secs_f64() * 1000.0),
+                    None => println!("   sin respuesta  {name}"),
+                }
+            }
+            Ok(())
+        }
+        [c, id] if c == "set" => {
+            if !system::is_elevated() {
+                return Err("cambiar el DNS requiere una terminal de administrador".into());
+            }
+            let provider = match id.as_str() {
+                "auto" => None,
+                other => {
+                    Some(dns::provider(other).ok_or_else(|| format!("no existe el proveedor {other:?}"))?)
+                }
+            };
+            for a in dns::adapters().map_err(|e| e.to_string())? {
+                dns::set_servers(&a.guid, provider).map_err(|e| format!("{}: {e}", a.name))?;
+                println!("{}: {}", a.name, provider.map_or("automático (DHCP)", |p| p.name));
+            }
+            dns::flush_cache();
             Ok(())
         }
         _ => Err(USAGE.into()),
