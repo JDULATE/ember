@@ -1,0 +1,12 @@
+id = "disable-background-ms-store-apps"
+title = "Desactivar apps de la Store en segundo plano"
+description = "Impide que las apps de Microsoft Store se ejecuten en segundo plano. Ahorra RAM y batería."
+category = ["Performance", "Privacy"]
+risk = "safe"
+credit = "Sparkle (tweaks/disable-background-ms-store-apps)"
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications'
+name = "GlobalUserDisabled"
+value = { dword = 1 }
+revert = { dword = 0 }

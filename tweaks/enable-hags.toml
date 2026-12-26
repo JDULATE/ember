@@ -1,0 +1,13 @@
+id = "enable-hags"
+title = "Programación de GPU acelerada por hardware"
+description = "La GPU gestiona su propia memoria de vídeo. Puede reducir la latencia en juegos."
+category = ["Performance", "Gaming", "GPU"]
+risk = "safe"
+reboot_required = true
+credit = "Sparkle (tweaks/enable-hags)"
+
+[[registry]]
+path = 'HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers'
+name = "HwSchMode"
+value = { dword = 2 }
+revert = { dword = 1 }

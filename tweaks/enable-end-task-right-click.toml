@@ -1,0 +1,13 @@
+id = "enable-end-task-right-click"
+title = "Finalizar tarea con clic derecho"
+description = "Añade \"Finalizar tarea\" al menú de clic derecho de las apps en la barra de tareas."
+category = ["General"]
+risk = "safe"
+recommended = true
+credit = "Sparkle (tweaks/enable-end-task-right-click)"
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings'
+name = "TaskbarEndTask"
+value = { dword = 1 }
+revert = { dword = 0 }

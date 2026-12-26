@@ -1,0 +1,138 @@
+//! What the registry held before a tweak was applied, so reverting restores it exactly.
+
+use std::collections::HashMap;
+use std::fs;
+use std::io;
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+use crate::Error;
+use crate::registry::{RawValue, RegPath};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackupEntry {
+    pub path: RegPath,
+    pub name: String,
+    /// The value before the tweak, or `None` when it did not exist.
+    pub previous: Option<RawValue>,
+    /// The topmost key the tweak created, deleted again on revert.
+    pub created_key: Option<RegPath>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Backup {
+    pub tweak_id: String,
+    /// Seconds since the Unix epoch.
+    pub created_at: u64,
+    pub entries: Vec<BackupEntry>,
+}
+
+pub trait BackupStore {
+    fn load(&self, tweak_id: &str) -> Result<Option<Backup>, Error>;
+    fn save(&mut self, backup: &Backup) -> Result<(), Error>;
+    fn remove(&mut self, tweak_id: &str) -> Result<(), Error>;
+}
+
+/// Backups as one JSON file per tweak in a folder.
+#[derive(Debug, Clone)]
+pub struct FileStore {
+    dir: PathBuf,
+}
+
+impl FileStore {
+    pub fn new(dir: impl Into<PathBuf>) -> Self {
+        Self { dir: dir.into() }
+    }
+
+    /// `%LOCALAPPDATA%\Ember\backups`, or `./backups` when the variable is missing.
+    pub fn default_location() -> Self {
+        let base = std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."));
+        Self::new(base.join("Ember").join("backups"))
+    }
+
+    fn file(&self, tweak_id: &str) -> PathBuf {
+        self.dir.join(format!("{tweak_id}.json"))
+    }
+}
+
+impl BackupStore for FileStore {
+    fn load(&self, tweak_id: &str) -> Result<Option<Backup>, Error> {
+        match fs::read(self.file(tweak_id)) {
+            Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes)?)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    fn save(&mut self, backup: &Backup) -> Result<(), Error> {
+        fs::create_dir_all(&self.dir)?;
+        // Write to a temporary file first so a crash never leaves half a backup.
+        let tmp = self.dir.join(format!("{}.json.tmp", backup.tweak_id));
+        fs::write(&tmp, serde_json::to_vec_pretty(backup)?)?;
+        fs::rename(tmp, self.file(&backup.tweak_id))?;
+        Ok(())
+    }
+
+    fn remove(&mut self, tweak_id: &str) -> Result<(), Error> {
+        match fs::remove_file(self.file(tweak_id)) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.into()),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Backups in memory, for tests.
+#[derive(Debug, Default, Clone)]
+pub struct MemStore {
+    pub backups: HashMap<String, Backup>,
+}
+
+impl BackupStore for MemStore {
+    fn load(&self, tweak_id: &str) -> Result<Option<Backup>, Error> {
+        Ok(self.backups.get(tweak_id).cloned())
+    }
+
+    fn save(&mut self, backup: &Backup) -> Result<(), Error> {
+        self.backups.insert(backup.tweak_id.clone(), backup.clone());
+        Ok(())
+    }
+
+    fn remove(&mut self, tweak_id: &str) -> Result<(), Error> {
+        self.backups.remove(tweak_id);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_store_round_trip() {
+        let dir = std::env::temp_dir().join(format!("ember-test-{}", std::process::id()));
+        let mut store = FileStore::new(&dir);
+        let b = Backup {
+            tweak_id: "t".into(),
+            created_at: 1,
+            entries: vec![BackupEntry {
+                path: "HKCU\\X".parse().unwrap(),
+                name: "Y".into(),
+                previous: Some(RawValue {
+                    vtype: 4,
+                    bytes: vec![1, 0, 0, 0],
+                }),
+                created_key: None,
+            }],
+        };
+        assert_eq!(store.load("t").unwrap(), None);
+        store.save(&b).unwrap();
+        assert_eq!(store.load("t").unwrap(), Some(b));
+        store.remove("t").unwrap();
+        store.remove("t").unwrap();
+        assert_eq!(store.load("t").unwrap(), None);
+        let _ = fs::remove_dir_all(dir);
+    }
+}

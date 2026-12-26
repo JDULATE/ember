@@ -1,0 +1,13 @@
+[package]
+name = "ember-cli"
+description = "Command-line front end for Ember"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ember-cli"
+path = "src/main.rs"
+
+[dependencies]
+ember-core.workspace = true

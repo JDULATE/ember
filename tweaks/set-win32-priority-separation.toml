@@ -1,0 +1,13 @@
+id = "set-win32-priority-separation"
+title = "Priorizar la app en primer plano"
+description = "Da cuantos de CPU cortos y fijos, con prioridad a la ventana activa (valor 36)."
+category = ["Performance"]
+risk = "safe"
+reboot_required = true
+credit = "Sparkle (tweaks/set-win32-priority-separation)"
+
+[[registry]]
+path = 'HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl'
+name = "Win32PrioritySeparation"
+value = { dword = 36 }
+revert = { dword = 2 }

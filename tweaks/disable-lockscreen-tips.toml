@@ -1,0 +1,18 @@
+id = "disable-lockscreen-tips"
+title = "Quitar consejos de la pantalla de bloqueo"
+description = "Quita los datos curiosos, consejos y anuncios de la pantalla de bloqueo."
+category = ["General"]
+risk = "safe"
+credit = "Sparkle (tweaks/disable-lockscreen-tips)"
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "RotatingLockScreenOverlayEnabled"
+value = { dword = 0 }
+revert = { dword = 1 }
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338387Enabled"
+value = { dword = 0 }
+revert = { dword = 1 }

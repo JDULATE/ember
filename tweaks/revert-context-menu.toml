@@ -1,0 +1,13 @@
+id = "revert-context-menu"
+title = "Menú contextual clásico"
+description = "Vuelve al menú de clic derecho completo de Windows 10, sin pasar por \"Mostrar más opciones\"."
+category = ["General", "Appearance"]
+risk = "safe"
+recommended = true
+restart_explorer = true
+credit = "Sparkle (tweaks/revert-context-menu)"
+
+[[registry]]
+path = 'HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'
+value = { string = "" }
+on_revert = "delete-key"

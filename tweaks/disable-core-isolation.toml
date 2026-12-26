@@ -1,0 +1,13 @@
+id = "disable-core-isolation"
+title = "Desactivar el aislamiento del núcleo"
+description = "Desactiva la integridad de memoria (HVCI). Puede subir los FPS en algunos juegos, pero reduce la protección contra malware a nivel de kernel."
+category = ["Performance", "Gaming"]
+risk = "caution"
+reboot_required = true
+credit = "Sparkle (tweaks/disable-core-isolation)"
+
+[[registry]]
+path = 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+name = "Enabled"
+value = { dword = 0 }
+revert = { dword = 1 }

@@ -1,0 +1,38 @@
+//! Ember's core: tweak definitions, a native registry engine with exact
+//! backups, and the tweaks embedded in the binary.
+
+pub mod backup;
+pub mod catalog;
+pub mod engine;
+pub mod model;
+pub mod registry;
+pub mod system;
+
+pub use backup::{BackupStore, FileStore};
+pub use engine::{Engine, Outcome, Status};
+pub use model::{Risk, Tweak};
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("invalid registry path: {0}")]
+    BadPath(String),
+    #[error("tweak {file}: {msg}")]
+    BadTweak { file: String, msg: String },
+    #[error("registry {path} [{name}]: {source}")]
+    Registry {
+        path: String,
+        name: String,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+    #[error("backup file: {0}")]
+    Json(#[from] serde_json::Error),
+}
+
+/// The engine wired to the real registry and the default backup folder.
+#[cfg(windows)]
+pub fn system_engine() -> Engine<registry::WinRegistry, FileStore> {
+    Engine::new(registry::WinRegistry, FileStore::default_location())
+}
