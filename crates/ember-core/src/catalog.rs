@@ -2,6 +2,7 @@
 
 use crate::Error;
 use crate::model::Tweak;
+use crate::services::StartType;
 
 include!(concat!(env!("OUT_DIR"), "/embedded.rs"));
 
@@ -15,8 +16,18 @@ pub fn parse(file_stem: &str, src: &str) -> Result<Tweak, Error> {
     if t.id != file_stem {
         return Err(bad(format!("id {:?} does not match the file name", t.id)));
     }
-    if t.registry.is_empty() {
-        return Err(bad("no registry operations".into()));
+    if t.is_empty() {
+        return Err(bad("no operations".into()));
+    }
+    if let Some(op) = t
+        .services
+        .iter()
+        .find(|op| matches!(op.startup, StartType::Boot | StartType::System))
+    {
+        return Err(bad(format!(
+            "{}: boot and system start types are for drivers",
+            op.name
+        )));
     }
     if t.category.is_empty() {
         return Err(bad("no category".into()));

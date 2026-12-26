@@ -5,7 +5,9 @@ pub mod backup;
 pub mod catalog;
 pub mod engine;
 pub mod model;
+pub mod power;
 pub mod registry;
+pub mod services;
 pub mod system;
 
 pub use backup::{BackupStore, FileStore};
@@ -25,6 +27,10 @@ pub enum Error {
         #[source]
         source: std::io::Error,
     },
+    #[error("service {name}: {msg}")]
+    Service { name: String, msg: String },
+    #[error("power plan ({what}): {msg}")]
+    Power { what: String, msg: String },
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("backup file: {0}")]
@@ -33,6 +39,6 @@ pub enum Error {
 
 /// The engine wired to the real registry and the default backup folder.
 #[cfg(windows)]
-pub fn system_engine() -> Engine<registry::WinRegistry, FileStore> {
-    Engine::new(registry::WinRegistry, FileStore::default_location())
+pub fn system_engine() -> Engine<registry::WinSystem, FileStore> {
+    Engine::new(registry::WinSystem, FileStore::default_location())
 }

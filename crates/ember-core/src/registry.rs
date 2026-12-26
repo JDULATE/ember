@@ -186,16 +186,23 @@ pub trait Registry {
     fn delete_key(&mut self, path: &RegPath) -> Result<(), Error>;
 }
 
-/// An in-memory registry for tests and dry runs.
+/// An in-memory Windows (registry, services, power plans) for tests and dry runs.
 #[derive(Debug, Default, Clone)]
-pub struct MemRegistry {
+pub struct MemSystem {
     /// Keys that exist, folded to lowercase.
     keys: BTreeMap<(Hive, String), ()>,
     /// Values by (key, lowercased name).
     values: BTreeMap<((Hive, String), String), RawValue>,
+    /// Installed services and their start types.
+    pub services: BTreeMap<String, crate::services::StartType>,
+    /// Services whose start type cannot be changed, like protected ones on Windows.
+    pub locked_services: std::collections::BTreeSet<String>,
+    /// Power plan GUIDs, and the active one.
+    pub power_schemes: Vec<String>,
+    pub active_scheme: String,
 }
 
-impl MemRegistry {
+impl MemSystem {
     pub fn new() -> Self {
         Self::default()
     }
@@ -213,7 +220,7 @@ impl MemRegistry {
     }
 }
 
-impl Registry for MemRegistry {
+impl Registry for MemSystem {
     fn get(&self, path: &RegPath, name: &str) -> Result<Option<RawValue>, Error> {
         Ok(self
             .values
@@ -249,7 +256,7 @@ impl Registry for MemRegistry {
 }
 
 #[cfg(windows)]
-pub use win::WinRegistry;
+pub use win::WinSystem;
 
 #[cfg(windows)]
 mod win {
@@ -263,7 +270,7 @@ mod win {
 
     /// The real Windows registry, always through the 64-bit view.
     #[derive(Debug, Default, Clone, Copy)]
-    pub struct WinRegistry;
+    pub struct WinSystem;
 
     fn root(h: Hive) -> RegKey {
         RegKey::predef(match h {
@@ -303,7 +310,7 @@ mod win {
         }
     }
 
-    impl Registry for WinRegistry {
+    impl Registry for WinSystem {
         fn get(&self, path: &RegPath, name: &str) -> Result<Option<RawValue>, Error> {
             let key = match root(path.hive).open_subkey_with_flags(&path.subkey, KEY_READ | KEY_WOW64_64KEY) {
                 Ok(k) => k,
@@ -410,7 +417,7 @@ mod tests {
 
     #[test]
     fn mem_registry_is_case_insensitive_and_deletes_trees() {
-        let mut r = MemRegistry::new().with("HKCU\\A\\B\\C", "X", RegValue::Dword(1));
+        let mut r = MemSystem::new().with("HKCU\\A\\B\\C", "X", RegValue::Dword(1));
         assert_eq!(r.value("hkcu\\a\\b\\c", "x"), Some(RegValue::Dword(1)));
         assert!(r.key_exists(&"HKCU\\A\\B".parse().unwrap()).unwrap());
         r.delete_key(&"HKCU\\A\\B".parse().unwrap()).unwrap();
