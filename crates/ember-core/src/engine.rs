@@ -53,6 +53,21 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
         Self { sys, store }
     }
 
+    /// The services an entry refers to. Per-user services (`CDPUserSvc_*`) are
+    /// changed through their template (`CDPUserSvc`): Windows refuses changes to
+    /// the per-session instances and creates new ones from the template.
+    fn resolve(&self, pattern: &str, installed: &[String]) -> Result<Vec<String>, Error> {
+        if let Some(template) = pattern.strip_suffix("_*")
+            && self.sys.start_type(template)?.is_some()
+        {
+            return Ok(vec![template.to_string()]);
+        }
+        Ok(services::expand(pattern, installed)
+            .into_iter()
+            .map(str::to_string)
+            .collect())
+    }
+
     /// True when the plan's stored name is Ultimate Performance's.
     fn is_ultimate(&self, guid: &str) -> Result<bool, Error> {
         if guid.eq_ignore_ascii_case(power::ULTIMATE) {
@@ -96,13 +111,13 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
                 if op.revert == Some(op.startup) {
                     continue;
                 }
-                let names = services::expand(&op.name, &installed);
+                let names = self.resolve(&op.name, &installed)?;
                 if names.is_empty() {
                     continue;
                 }
                 total += 1;
                 let mut all = true;
-                for n in names {
+                for n in &names {
                     if self.sys.start_type(n)? != Some(op.startup) {
                         all = false;
                         break;
@@ -150,12 +165,9 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
         if !tweak.services.is_empty() {
             let installed = self.sys.service_names()?;
             for op in &tweak.services {
-                for n in services::expand(&op.name, &installed) {
-                    if let Some(previous) = self.sys.start_type(n)? {
-                        svcs.push(ServiceBackup {
-                            name: n.to_string(),
-                            previous,
-                        });
+                for n in self.resolve(&op.name, &installed)? {
+                    if let Some(previous) = self.sys.start_type(&n)? {
+                        svcs.push(ServiceBackup { name: n, previous });
                     }
                 }
             }
@@ -207,8 +219,13 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
         if !tweak.services.is_empty() {
             let installed = self.sys.service_names()?;
             for op in &tweak.services {
-                for n in services::expand(&op.name, &installed) {
-                    if let Err(e) = self.sys.set_start_type(n, op.startup) {
+                for n in self.resolve(&op.name, &installed)? {
+                    // Writing an unchanged value is not harmless: it can add
+                    // registry values (DelayedAutostart) that were not there.
+                    if self.sys.start_type(&n)? == Some(op.startup) {
+                        continue;
+                    }
+                    if let Err(e) = self.sys.set_start_type(&n, op.startup) {
                         warnings.push(e.to_string());
                     }
                 }
@@ -257,6 +274,9 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
     fn restore(&mut self, b: &Backup, warnings: &mut Vec<String>) -> Result<(), Error> {
         self.restore_registry(&b.entries)?;
         for s in &b.services {
+            if self.sys.start_type(&s.name)? == Some(s.previous) {
+                continue;
+            }
             if let Err(e) = self.sys.set_start_type(&s.name, s.previous) {
                 warnings.push(e.to_string());
             }
@@ -292,8 +312,11 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
                     let installed = self.sys.service_names()?;
                     for op in &tweak.services {
                         let Some(rev) = op.revert else { continue };
-                        for n in services::expand(&op.name, &installed) {
-                            if let Err(e) = self.sys.set_start_type(n, rev) {
+                        for n in self.resolve(&op.name, &installed)? {
+                            if self.sys.start_type(&n)? == Some(rev) {
+                                continue;
+                            }
+                            if let Err(e) = self.sys.set_start_type(&n, rev) {
                                 warnings.push(e.to_string());
                             }
                         }
@@ -565,6 +588,7 @@ mod tests {
         services = [
             { name = "BITS", startup = "manual", revert = "automatic-delayed" },
             { name = "CDPUserSvc_*", startup = "manual", revert = "automatic" },
+            { name = "OldSvc_*", startup = "manual", revert = "automatic" },
             { name = "Locked", startup = "disabled", revert = "manual" },
             { name = "NotOnThisPc", startup = "disabled" },
             { name = "AlreadyDefault", startup = "manual", revert = "manual" },
@@ -574,9 +598,12 @@ mod tests {
     fn services_pc() -> MemSystem {
         let mut sys = MemSystem::new();
         sys.services.insert("BITS".into(), StartType::AutomaticDelayed);
+        // A template with a running instance, and instances without a template.
+        sys.services.insert("CDPUserSvc".into(), StartType::Automatic);
         sys.services
             .insert("CDPUserSvc_ab12".into(), StartType::Automatic);
-        sys.services.insert("CDPUserSvc_cd34".into(), StartType::Disabled);
+        sys.services.insert("OldSvc_ab12".into(), StartType::Automatic);
+        sys.services.insert("OldSvc_cd34".into(), StartType::Disabled);
         sys.services.insert("Locked".into(), StartType::Manual);
         sys.locked_services.insert("Locked".into());
         sys.services.insert("AlreadyDefault".into(), StartType::Manual);
@@ -593,22 +620,38 @@ mod tests {
         assert_eq!(out.warnings.len(), 1, "{:?}", out.warnings);
         assert!(out.warnings[0].contains("Locked"));
         assert_eq!(e.sys.services["BITS"], StartType::Manual);
-        assert_eq!(e.sys.services["CDPUserSvc_ab12"], StartType::Manual);
-        assert_eq!(e.sys.services["CDPUserSvc_cd34"], StartType::Manual);
-        // The locked service and the missing one: 2 of 3 installed ops match.
+        // Through the template; the running instance is left alone.
+        assert_eq!(e.sys.services["CDPUserSvc"], StartType::Manual);
+        assert_eq!(e.sys.services["CDPUserSvc_ab12"], StartType::Automatic);
+        assert_eq!(e.sys.services["OldSvc_ab12"], StartType::Manual);
+        assert_eq!(e.sys.services["OldSvc_cd34"], StartType::Manual);
+        // Locked does not match and NotOnThisPc does not count: 3 of 4.
         assert_eq!(
             e.status(&t).unwrap(),
             Status::Partial {
-                matching: 2,
-                total: 3
+                matching: 3,
+                total: 4
             }
         );
 
         e.revert(&t).unwrap();
         // Each instance gets its own earlier value back, not the definition's default.
         assert_eq!(e.sys.services["BITS"], StartType::AutomaticDelayed);
-        assert_eq!(e.sys.services["CDPUserSvc_ab12"], StartType::Automatic);
-        assert_eq!(e.sys.services["CDPUserSvc_cd34"], StartType::Disabled);
+        assert_eq!(e.sys.services["CDPUserSvc"], StartType::Automatic);
+        assert_eq!(e.sys.services["OldSvc_ab12"], StartType::Automatic);
+        assert_eq!(e.sys.services["OldSvc_cd34"], StartType::Disabled);
+    }
+
+    #[test]
+    fn unchanged_services_are_not_written() {
+        let mut sys = services_pc();
+        // Already at the target: writing it would fail, so a warning means a write.
+        sys.services.insert("Locked".into(), StartType::Disabled);
+        let mut e = Engine::new(sys, MemStore::default());
+        let out = e.apply(&tweak(SERVICES)).unwrap();
+        assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+        let out = e.revert(&tweak(SERVICES)).unwrap();
+        assert!(out.warnings.is_empty(), "{:?}", out.warnings);
     }
 
     #[test]
@@ -618,7 +661,7 @@ mod tests {
         e.apply(&t).unwrap();
         e.store.backups.clear();
         e.revert(&t).unwrap();
-        assert_eq!(e.sys.services["CDPUserSvc_cd34"], StartType::Automatic);
+        assert_eq!(e.sys.services["OldSvc_cd34"], StartType::Automatic);
     }
 
     const ULTIMATE_TWEAK: &str = r#"

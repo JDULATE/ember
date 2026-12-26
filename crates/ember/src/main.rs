@@ -11,6 +11,8 @@ use slint::{ModelRc, SharedString, VecModel};
 
 slint::include_modules!();
 
+mod tools;
+
 /// Sidebar entries after "Todos" and "Recomendados", with their Spanish labels.
 const CATEGORIES: &[(&str, &str)] = &[
     ("General", "General"),
@@ -154,11 +156,14 @@ fn run_toggle(ui: &AppWindow, state: &Rc<RefCell<State>>, id: &str) {
         };
         let message = match &result {
             Ok(out) => {
-                if out.restart_explorer {
-                    system::restart_explorer();
-                }
+                let shell_ok = !out.restart_explorer || system::restart_explorer();
                 let verb = if applying { "aplicado" } else { "revertido" };
                 let mut m = format!("{}: {verb}.", tweak.title);
+                if !shell_ok {
+                    m.push_str(
+                        " Explorer no volvió a arrancar: ábrelo con Ctrl+Mayús+Esc > Ejecutar > explorer.",
+                    );
+                }
                 if !applying && out.from_backup {
                     m.push_str(" Se restauraron tus valores anteriores.");
                 }
@@ -275,6 +280,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     });
+
+    tools::install(&ui);
+
+    // Debug builds only: open on a given page, for screenshots and manual checks.
+    #[cfg(debug_assertions)]
+    if let Some(page) = std::env::var("EMBER_START_PAGE")
+        .ok()
+        .and_then(|p| p.parse().ok())
+    {
+        ui.set_page(page);
+        ui.invoke_page_changed(page);
+    }
 
     ui.run()?;
     Ok(())

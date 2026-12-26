@@ -3,6 +3,8 @@
 
 pub mod backup;
 pub mod catalog;
+pub mod cleaner;
+pub mod dns;
 pub mod engine;
 pub mod model;
 pub mod power;
@@ -31,6 +33,8 @@ pub enum Error {
     Service { name: String, msg: String },
     #[error("power plan ({what}): {msg}")]
     Power { what: String, msg: String },
+    #[error("DNS ({what}): {msg}")]
+    Dns { what: String, msg: String },
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("backup file: {0}")]

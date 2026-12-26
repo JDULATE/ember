@@ -16,6 +16,27 @@ export struct TweakItem {
     busy: bool,
 }
 
+export struct CleanItem {
+    id: string,
+    title: string,
+    description: string,
+    size-text: string,
+    files: int,
+    selected: bool,
+    needs-admin: bool,
+    scanning: bool,
+}
+
+export struct DnsItem {
+    id: string,
+    name: string,
+    note: string,
+    servers: string,
+    latency-text: string,
+    fastest: bool,
+    current: bool,
+}
+
 global Palette {
     out property <color> bg: #121214;
     out property <color> panel: #1a1a1e;
@@ -95,7 +116,7 @@ component NavItem inherits Rectangle {
             vertical-alignment: center;
             font-size: 13px;
         }
-        Text {
+        if root.count >= 0: Text {
             text: root.count;
             color: Palette.muted;
             vertical-alignment: center;
@@ -169,6 +190,130 @@ component TweakCard inherits Rectangle {
     }
 }
 
+component SectionLabel inherits Text {
+    color: Palette.muted.transparentize(0.2);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+}
+
+component Check inherits Rectangle {
+    in property <bool> checked;
+    callback toggled;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    border-width: 1.5px;
+    border-color: checked ? Palette.accent : Palette.muted;
+    background: checked ? Palette.accent : transparent;
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+    if checked: Text {
+        text: "✓";
+        color: #1a1210;
+        font-size: 13px;
+        font-weight: 800;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component CleanRow inherits Rectangle {
+    in property <CleanItem> item;
+    in property <bool> elevated;
+    callback toggled(string);
+    border-radius: 12px;
+    background: Palette.card;
+    border-width: 1px;
+    border-color: item.selected ? Palette.accent.transparentize(0.6) : Palette.border;
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Check {
+                checked: item.selected;
+                toggled => { root.toggled(item.id); }
+            }
+        }
+        VerticalLayout {
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text { text: item.title; color: Palette.text; font-size: 14px; font-weight: 600; vertical-alignment: center; }
+                if item.needs-admin && !root.elevated: Pill { text: "Admin"; tone: Palette.warn; }
+            }
+            Text { text: item.description; color: Palette.muted; font-size: 12px; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            width: 110px;
+            Text {
+                text: item.scanning ? "Analizando…" : item.size-text;
+                color: item.scanning ? Palette.muted : Palette.text;
+                font-size: 15px;
+                font-weight: 700;
+                horizontal-alignment: right;
+            }
+            if !item.scanning: Text {
+                text: item.files + " archivos";
+                color: Palette.muted;
+                font-size: 11px;
+                horizontal-alignment: right;
+            }
+        }
+    }
+}
+
+component DnsCard inherits Rectangle {
+    in property <DnsItem> item;
+    in property <bool> enabled;
+    callback use(string);
+    border-radius: 12px;
+    background: Palette.card;
+    border-width: 1px;
+    border-color: item.current ? Palette.ok.transparentize(0.5) : item.fastest ? Palette.accent.transparentize(0.5) : Palette.border;
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+        VerticalLayout {
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text { text: item.name; color: Palette.text; font-size: 14px; font-weight: 600; vertical-alignment: center; }
+                if item.current: Pill { text: "En uso"; tone: Palette.ok; }
+                if item.fastest: Pill { text: "El más rápido"; tone: Palette.accent; }
+            }
+            Text { text: item.note; color: Palette.muted; font-size: 12px; wrap: word-wrap; }
+            Text { text: item.servers; color: Palette.muted.transparentize(0.3); font-size: 11px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            width: 90px;
+            Text {
+                text: item.latency-text;
+                color: item.fastest ? Palette.accent : Palette.text;
+                font-size: 15px;
+                font-weight: 700;
+                horizontal-alignment: right;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            ActionButton {
+                text: item.current ? "En uso" : "Usar";
+                primary: !item.current;
+                enabled: root.enabled && !item.current;
+                clicked => { root.use(item.id); }
+            }
+        }
+    }
+}
+
 export component AppWindow inherits Window {
     title: "Ember";
     icon: @image-url("icon.png");
@@ -197,6 +342,25 @@ export component AppWindow inherits Window {
     callback filter-changed();
     callback confirm(bool);
 
+    // 0 tweaks, 1 cleaner, 2 DNS
+    in-out property <int> page: 0;
+    callback page-changed(int);
+
+    in property <[CleanItem]> clean-items;
+    in property <string> clean-total;
+    in property <bool> clean-busy;
+    callback clean-scan();
+    callback clean-run();
+    callback clean-toggle(string);
+
+    in property <[DnsItem]> dns-items;
+    in property <string> dns-adapters;
+    in property <bool> dns-busy;
+    in property <bool> dns-auto-current;
+    in property <bool> dns-has-backup;
+    callback dns-bench();
+    callback dns-use(string);
+
     HorizontalLayout {
         // Sidebar
         Rectangle {
@@ -217,14 +381,30 @@ export component AppWindow inherits Window {
                         vertical-alignment: center;
                     }
                 }
+                SectionLabel { text: "TWEAKS"; }
                 for name[i] in root.categories: NavItem {
                     text: name;
                     count: root.category-counts[i];
-                    selected: i == root.selected-category;
+                    selected: root.page == 0 && i == root.selected-category;
                     clicked => {
+                        root.page = 0;
                         root.selected-category = i;
                         root.filter-changed();
                     }
+                }
+                Rectangle { height: 10px; }
+                SectionLabel { text: "HERRAMIENTAS"; }
+                NavItem {
+                    text: "Limpieza";
+                    count: -1;
+                    selected: root.page == 1;
+                    clicked => { root.page = 1; root.page-changed(1); }
+                }
+                NavItem {
+                    text: "DNS";
+                    count: -1;
+                    selected: root.page == 2;
+                    clicked => { root.page = 2; root.page-changed(2); }
                 }
                 Rectangle { }
                 Text {
@@ -244,12 +424,12 @@ export component AppWindow inherits Window {
         VerticalLayout {
             padding: 20px;
             spacing: 14px;
-            LineEdit {
+            if root.page == 0: LineEdit {
                 placeholder-text: "Buscar tweaks…";
                 text <=> root.search;
                 edited => { root.filter-changed(); }
             }
-            if !root.elevated: Rectangle {
+            if root.page == 0 && !root.elevated: Rectangle {
                 height: 38px;
                 border-radius: 8px;
                 background: Palette.warn.transparentize(0.85);
@@ -262,7 +442,7 @@ export component AppWindow inherits Window {
                     height: parent.height;
                 }
             }
-            ScrollView {
+            if root.page == 0: ScrollView {
                 VerticalLayout {
                     spacing: 10px;
                     padding-right: 12px;
@@ -278,6 +458,101 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+            // Cleaner
+            if root.page == 1: HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    Text { text: "Limpieza"; color: Palette.text; font-size: 20px; font-weight: 700; }
+                    Text { text: "Recuperables: " + root.clean-total; color: Palette.muted; font-size: 13px; }
+                }
+                Rectangle { }
+                VerticalLayout {
+                    alignment: center;
+                    ActionButton {
+                        text: "Analizar";
+                        primary: false;
+                        enabled: !root.clean-busy;
+                        clicked => { root.clean-scan(); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ActionButton {
+                        width: 170px;
+                        text: root.clean-busy ? "Limpiando…" : "Limpiar seleccionados";
+                        enabled: !root.clean-busy;
+                        clicked => { root.clean-run(); }
+                    }
+                }
+            }
+            if root.page == 1: ScrollView {
+                VerticalLayout {
+                    spacing: 10px;
+                    padding-right: 12px;
+                    for c in root.clean-items: CleanRow {
+                        item: c;
+                        elevated: root.elevated;
+                        toggled(id) => { root.clean-toggle(id); }
+                    }
+                }
+            }
+
+            // DNS
+            if root.page == 2: HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    Text { text: "DNS"; color: Palette.text; font-size: 20px; font-weight: 700; }
+                    Text { text: root.dns-adapters; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
+                }
+                Rectangle { }
+                VerticalLayout {
+                    alignment: center;
+                    ActionButton {
+                        width: 130px;
+                        text: root.dns-busy ? "Midiendo…" : "Medir latencia";
+                        primary: false;
+                        enabled: !root.dns-busy;
+                        clicked => { root.dns-bench(); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ActionButton {
+                        width: 170px;
+                        text: root.dns-has-backup ? "Restaurar DNS anterior" : root.dns-auto-current ? "Automático (en uso)" : "Volver a automático";
+                        primary: false;
+                        enabled: root.elevated && !root.dns-busy && (root.dns-has-backup || !root.dns-auto-current);
+                        clicked => { root.dns-use(root.dns-has-backup ? "restore" : "auto"); }
+                    }
+                }
+            }
+            if root.page == 2 && !root.elevated: Rectangle {
+                height: 38px;
+                border-radius: 8px;
+                background: Palette.warn.transparentize(0.85);
+                Text {
+                    x: 12px;
+                    text: "Para cambiar el DNS abre Ember como administrador. Medir la latencia funciona igual.";
+                    color: Palette.warn;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    height: parent.height;
+                }
+            }
+            if root.page == 2: ScrollView {
+                VerticalLayout {
+                    spacing: 10px;
+                    padding-right: 12px;
+                    for d in root.dns-items: DnsCard {
+                        item: d;
+                        enabled: root.elevated && !root.dns-busy;
+                        use(id) => { root.dns-use(id); }
+                    }
+                }
+            }
+
             Text {
                 text: root.message;
                 color: Palette.muted;

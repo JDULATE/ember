@@ -22,6 +22,8 @@ Las cifras de Ember son de una compilación de depuración en un equipo de prueb
 - Si una escritura falla a medias, deshace lo ya escrito.
 - Detecta qué tweaks ya están aplicados leyendo el registro.
 - Los tweaks de riesgo piden confirmación; los que tocan HKLM requieren administrador.
+- **Limpieza**: temporales, papelera, caché de Windows Update, shaders de DirectX, miniaturas, volcados y Prefetch. Analiza 84.000 archivos en ~1,3 s. Nunca sigue enlaces ni junctions, no borra archivos en uso ni temporales de la última hora, y se niega a vaciar carpetas como `C:\` o el perfil de usuario aunque `TEMP` apunte ahí.
+- **DNS**: Cloudflare, Google, Quad9, OpenDNS y AdGuard con `SetInterfaceDnsSettings`, IPv4 e IPv6. Mide la latencia real de cada proveedor con consultas UDP propias y guarda tu configuración anterior para restaurarla. Solo toca adaptadores con puerta de enlace, así que VPN como Tailscale conservan su DNS.
 
 ## Estructura
 
@@ -29,7 +31,7 @@ Las cifras de Ember son de una compilación de depuración en un equipo de prueb
 |---|---|
 | `crates/ember-core` | Modelo de tweaks, motor de registro nativo, copias de seguridad |
 | `crates/ember` | App de escritorio con [Slint](https://slint.dev) (renderizado por software) |
-| `crates/ember-cli` | `ember-cli list \| status <id> \| apply <id> \| revert <id>` |
+| `crates/ember-cli` | `ember-cli list \| status \| apply \| revert`, `clean [scan]`, `dns [list \| bench \| set]` |
 | `tweaks/*.toml` | Definiciones de tweaks, incrustadas en el ejecutable al compilar |
 
 ## Compilar
@@ -75,7 +77,7 @@ power_plan = "ultimate"
 ## Hoja de ruta
 
 1. ~~Tweaks de registro nativos con copia de seguridad~~ (fase 1)
-2. ~~Servicios y plan de energía en nativo~~ (fase 2a); DNS y limpiador de archivos temporales (fase 2b)
+2. ~~Servicios y plan de energía en nativo~~ (fase 2a); ~~DNS y limpiador~~ (fase 2b)
 3. Tweaks complejos (Edge, OneDrive, apps Appx, telemetría): primero con PowerShell aislado y después en nativo
 4. Punto de restauración del sistema antes de aplicar, instalador y actualizaciones
 
