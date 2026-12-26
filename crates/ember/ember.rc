@@ -1,0 +1,30 @@
+// Windows resources for ember.exe: the icon Explorer and the taskbar show,
+// and the version details shown in file properties and Task Manager.
+// The manifest is embedded separately by build.rs (embed-manifest).
+#include <winver.h>
+
+1 ICON "ui/icon.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION EMBER_VERSION_COMMA
+PRODUCTVERSION EMBER_VERSION_COMMA
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Ember"
+            VALUE "ProductName", "Ember"
+            VALUE "FileVersion", EMBER_VERSION
+            VALUE "ProductVersion", EMBER_VERSION
+            VALUE "OriginalFilename", "ember.exe"
+            VALUE "LegalCopyright", "GPL-3.0-only"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
