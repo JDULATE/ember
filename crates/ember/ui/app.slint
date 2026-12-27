@@ -37,6 +37,11 @@ export struct DnsItem {
     current: bool,
 }
 
+export struct InfoItem {
+    label: string,
+    value: string,
+}
+
 global Palette {
     out property <color> bg: #121214;
     out property <color> panel: #1a1a1e;
@@ -361,6 +366,11 @@ export component AppWindow inherits Window {
     callback dns-bench();
     callback dns-use(string);
 
+    in property <[InfoItem]> sys-items;
+    in property <bool> sys-busy;
+    callback restore-point();
+    callback open-restore();
+
     HorizontalLayout {
         // Sidebar
         Rectangle {
@@ -405,6 +415,12 @@ export component AppWindow inherits Window {
                     count: -1;
                     selected: root.page == 2;
                     clicked => { root.page = 2; root.page-changed(2); }
+                }
+                NavItem {
+                    text: "Sistema";
+                    count: -1;
+                    selected: root.page == 3;
+                    clicked => { root.page = 3; root.page-changed(3); }
                 }
                 Rectangle { }
                 Text {
@@ -552,6 +568,65 @@ export component AppWindow inherits Window {
                     }
                 }
             }
+
+            // System
+            if root.page == 3: Text { text: "Sistema"; color: Palette.text; font-size: 20px; font-weight: 700; }
+            if root.page == 3: Rectangle {
+                border-radius: 12px;
+                background: Palette.card;
+                border-width: 1px;
+                border-color: Palette.border;
+                height: info.preferred-height;
+                info := VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    for row in root.sys-items: HorizontalLayout {
+                        spacing: 12px;
+                        Text { width: 110px; text: row.label; color: Palette.muted; font-size: 13px; }
+                        Text { text: row.value; color: Palette.text; font-size: 13px; wrap: word-wrap; }
+                    }
+                }
+            }
+            if root.page == 3: Rectangle {
+                border-radius: 12px;
+                background: Palette.card;
+                border-width: 1px;
+                border-color: Palette.border;
+                height: restore.preferred-height;
+                restore := HorizontalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text { text: "Punto de restauración"; color: Palette.text; font-size: 14px; font-weight: 600; }
+                        Text {
+                            text: "Una copia del sistema a la que volver si algo sale mal. Ember crea una sola vez por sesión antes del primer tweak con riesgo.";
+                            color: Palette.muted;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        ActionButton {
+                            width: 120px;
+                            text: "Restaurar…";
+                            primary: false;
+                            clicked => { root.open-restore(); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        ActionButton {
+                            width: 130px;
+                            text: root.sys-busy ? "Creando…" : "Crear ahora";
+                            enabled: root.elevated && !root.sys-busy;
+                            clicked => { root.restore-point(); }
+                        }
+                    }
+                }
+            }
+            if root.page == 3: Rectangle { }
 
             Text {
                 text: root.message;

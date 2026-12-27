@@ -9,7 +9,8 @@ use ember_core::{Status, Tweak, catalog, dns, system};
 
 const USAGE: &str = "uso: ember-cli list | status <id> | apply <id> | revert <id>
        ember-cli clean [scan | <objetivo>...]
-       ember-cli dns [list | bench | set <proveedor|auto>]";
+       ember-cli dns [list | bench | set <proveedor|auto>]
+       ember-cli info | restore-point";
 
 fn find<'a>(tweaks: &'a [Tweak], id: &str) -> Result<&'a Tweak, String> {
     tweaks
@@ -89,6 +90,32 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         [cmd, rest @ ..] if cmd == "clean" => run_clean(rest),
         [cmd, rest @ ..] if cmd == "dns" => run_dns(rest),
+        [cmd] if cmd == "info" => {
+            let i = ember_core::sysinfo::system_info();
+            println!("Sistema   {}", i.os);
+            println!("CPU       {} ({} hilos)", i.cpu, i.threads);
+            println!("RAM       {} libres de {}", human(i.ram_free), human(i.ram_total));
+            for g in &i.gpus {
+                println!("GPU       {} ({})", g.name, human(g.vram));
+            }
+            println!(
+                "Disco {}  {} libres de {}",
+                i.drive,
+                human(i.disk_free),
+                human(i.disk_total)
+            );
+            println!("Encendido {}", ember_core::sysinfo::uptime(i.uptime_secs));
+            Ok(())
+        }
+        [cmd] if cmd == "restore-point" => {
+            if !system::is_elevated() {
+                return Err("crear un punto de restauración requiere permisos de administrador".into());
+            }
+            println!("Creando el punto de restauración (puede tardar un minuto)…");
+            ember_core::sysinfo::create_restore_point("Ember").map_err(|e| e.to_string())?;
+            println!("Punto de restauración creado.");
+            Ok(())
+        }
         _ => Err(USAGE.into()),
     }
 }

@@ -150,6 +150,16 @@ fn run_toggle(ui: &AppWindow, state: &Rc<RefCell<State>>, id: &str) {
             .status(&tweak)
             .map(|s| s != Status::Applied)
             .unwrap_or(true);
+        // A system restore point before the first risky change of the session.
+        let restore_note = if applying && tweak.risk != Risk::Safe && system::is_elevated() {
+            let w = weak.clone();
+            let _ = w.upgrade_in_event_loop(|ui| {
+                ui.set_message("Creando un punto de restauración antes del cambio…".into());
+            });
+            tools::ensure_restore_point()
+        } else {
+            None
+        };
         let result = if applying {
             engine.apply(&tweak)
         } else {
@@ -168,11 +178,13 @@ fn run_toggle(ui: &AppWindow, state: &Rc<RefCell<State>>, id: &str) {
                 if !applying && out.from_backup {
                     m.push_str(" Se restauraron tus valores anteriores.");
                 }
-                if !out.warnings.is_empty() {
-                    m.push_str(&format!(
-                        " Windows no dejó cambiar {} servicio(s) protegido(s); el resto sí se aplicó.",
-                        out.warnings.len()
-                    ));
+                match out.warnings.as_slice() {
+                    [] => {}
+                    [only] => m.push_str(&format!(" Aviso: {only}.")),
+                    [first, rest @ ..] => m.push_str(&format!(
+                        " {} cosas no se pudieron cambiar (por ejemplo: {first}); el resto sí.",
+                        rest.len() + 1
+                    )),
                 }
                 if out.reboot_required {
                     m.push_str(" Reinicia el PC para que surta efecto.");
@@ -180,6 +192,10 @@ fn run_toggle(ui: &AppWindow, state: &Rc<RefCell<State>>, id: &str) {
                 m
             }
             Err(e) => format!("Error en {}: {e}", tweak.title),
+        };
+        let message = match restore_note {
+            Some(note) => format!("{note} {message}"),
+            None => message,
         };
         let status = engine.status(&tweak).unwrap_or(Status::NotApplied);
         let id = tweak.id.clone();

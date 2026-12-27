@@ -13,6 +13,7 @@ pub mod power;
 pub mod registry;
 pub mod run;
 pub mod services;
+pub mod sysinfo;
 pub mod system;
 
 pub use backup::{BackupStore, FileStore};
