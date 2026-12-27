@@ -1,16 +1,17 @@
-//! The Cleaner and DNS pages.
+//! The Cleaner, DNS and System pages.
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
 use ember_core::backup::default_dir;
 use ember_core::cleaner::{self, Report, Target, human};
-use ember_core::dns;
+use ember_core::{dns, sysinfo};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
-use crate::{AppWindow, CleanItem, DnsItem};
+use crate::{AppWindow, CleanItem, DnsItem, InfoItem};
 
 struct Tools {
     targets: Vec<Target>,
@@ -250,6 +251,82 @@ fn use_dns(ui: &AppWindow, id: String) {
     });
 }
 
+fn refresh_sys(ui: &AppWindow) {
+    let weak = ui.as_weak();
+    thread::spawn(move || {
+        let i = sysinfo::system_info();
+        let mut rows = vec![
+            ("Sistema", i.os.clone()),
+            ("Procesador", format!("{} · {} hilos", i.cpu, i.threads)),
+            (
+                "Memoria",
+                format!("{} libres de {}", human(i.ram_free), human(i.ram_total)),
+            ),
+        ];
+        for g in &i.gpus {
+            rows.push(("Gráfica", format!("{} · {}", g.name, human(g.vram))));
+        }
+        rows.push((
+            "Disco",
+            format!(
+                "{} {} libres de {}",
+                i.drive,
+                human(i.disk_free),
+                human(i.disk_total)
+            ),
+        ));
+        rows.push(("Encendido", sysinfo::uptime(i.uptime_secs)));
+        let rows: Vec<(String, String)> = rows.into_iter().map(|(l, v)| (l.to_string(), v)).collect();
+        let _ = weak.upgrade_in_event_loop(move |ui| {
+            let items: Vec<InfoItem> = rows
+                .into_iter()
+                .map(|(label, value)| InfoItem {
+                    label: label.into(),
+                    value: value.into(),
+                })
+                .collect();
+            ui.set_sys_items(ModelRc::new(VecModel::from(items)));
+        });
+    });
+}
+
+/// Set once a restore point was made in this session.
+static RESTORE_POINT_DONE: AtomicBool = AtomicBool::new(false);
+
+/// Creates a restore point unless this session already made one. Called from
+/// worker threads; returns a note for the message line when it failed.
+pub fn ensure_restore_point() -> Option<String> {
+    if RESTORE_POINT_DONE.swap(true, Ordering::SeqCst) {
+        return None;
+    }
+    match sysinfo::create_restore_point("Ember: antes de aplicar tweaks") {
+        Ok(()) => None,
+        Err(e) => Some(format!("No se creó el punto de restauración ({e}).")),
+    }
+}
+
+fn restore_point(ui: &AppWindow) {
+    ui.set_sys_busy(true);
+    ui.set_message("Creando el punto de restauración; puede tardar un minuto…".into());
+    let weak = ui.as_weak();
+    thread::spawn(move || {
+        let result = sysinfo::create_restore_point("Ember");
+        if result.is_ok() {
+            RESTORE_POINT_DONE.store(true, Ordering::SeqCst);
+        }
+        let _ = weak.upgrade_in_event_loop(move |ui| {
+            ui.set_sys_busy(false);
+            ui.set_message(
+                match result {
+                    Ok(()) => "Punto de restauración creado.".to_string(),
+                    Err(e) => format!("No se pudo crear: {e}"),
+                }
+                .into(),
+            );
+        });
+    });
+}
+
 pub fn install(ui: &AppWindow) {
     let targets = cleaner::targets();
     let clean = Rc::new(VecModel::from(
@@ -287,6 +364,7 @@ pub fn install(ui: &AppWindow) {
         match page {
             1 if !with(|t| t.scanned_once).unwrap_or(true) => scan(&ui),
             2 => refresh_dns(&ui),
+            3 => refresh_sys(&ui),
             _ => {}
         }
     });
@@ -330,5 +408,18 @@ pub fn install(ui: &AppWindow) {
         if let Some(ui) = weak.upgrade() {
             use_dns(&ui, id.to_string());
         }
+    });
+
+    let weak = ui.as_weak();
+    ui.on_restore_point(move || {
+        if let Some(ui) = weak.upgrade() {
+            restore_point(&ui);
+        }
+    });
+
+    ui.on_open_restore(|| {
+        // System Restore's own wizard lists the points and restores one.
+        let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+        let _ = std::process::Command::new(format!(r"{root}\System32\rstrui.exe")).spawn();
     });
 }
