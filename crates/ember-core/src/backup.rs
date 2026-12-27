@@ -48,6 +48,21 @@ pub struct Backup {
     pub services: Vec<ServiceBackup>,
     #[serde(default)]
     pub power: Option<PowerBackup>,
+    /// Store apps that were installed before the tweak removed them.
+    #[serde(default)]
+    pub apps: Vec<String>,
+    /// The tweak's programs were run, so revert runs their undo.
+    #[serde(default)]
+    pub ran: bool,
+    #[serde(default)]
+    pub action: Option<ActionBackup>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionBackup {
+    /// What the action needs to undo itself, such as the earlier Terminal profile.
+    #[serde(default)]
+    pub state: Option<String>,
 }
 
 pub trait BackupStore {
@@ -165,6 +180,9 @@ mod tests {
                 previous_active: "a".into(),
                 created: None,
             }),
+            apps: vec!["Microsoft.BingNews".into()],
+            ran: true,
+            action: None,
         };
         assert_eq!(store.load("t").unwrap(), None);
         store.save(&b).unwrap();

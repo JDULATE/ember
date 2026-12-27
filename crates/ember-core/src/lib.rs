@@ -1,6 +1,8 @@
 //! Ember's core: tweak definitions, a native registry engine with exact
 //! backups, and the tweaks embedded in the binary.
 
+pub mod actions;
+pub mod apps;
 pub mod backup;
 pub mod catalog;
 pub mod cleaner;
@@ -9,6 +11,7 @@ pub mod engine;
 pub mod model;
 pub mod power;
 pub mod registry;
+pub mod run;
 pub mod services;
 pub mod system;
 
@@ -33,6 +36,12 @@ pub enum Error {
     Service { name: String, msg: String },
     #[error("power plan ({what}): {msg}")]
     Power { what: String, msg: String },
+    #[error("app {name}: {msg}")]
+    App { name: String, msg: String },
+    #[error("{cmd}: {msg}")]
+    Run { cmd: String, msg: String },
+    #[error("{what}: {msg}")]
+    Action { what: String, msg: String },
     #[error("DNS ({what}): {msg}")]
     Dns { what: String, msg: String },
     #[error(transparent)]

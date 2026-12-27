@@ -24,25 +24,33 @@ pub trait Services {
     fn set_start_type(&mut self, name: &str, start: StartType) -> Result<(), Error>;
 }
 
-/// Matches a definition's service name against installed services: exact and
-/// case-insensitive, or a prefix when it ends in `*` (per-user services such as
-/// `CDPUserSvc_*` get a random suffix per session).
+/// Matches a definition's name against installed services or apps, ignoring
+/// case: exact, a prefix when it ends in `*` (per-user services such as
+/// `CDPUserSvc_*` get a random suffix per session), a suffix when it starts with
+/// `*` (Store apps carry a publisher prefix such as `4DF9E0F8.Netflix`), or a
+/// substring with both.
 pub fn expand<'a>(pattern: &str, installed: &'a [String]) -> Vec<&'a str> {
-    match pattern.strip_suffix('*') {
-        Some(prefix) => {
-            let prefix = prefix.to_ascii_lowercase();
-            installed
-                .iter()
-                .filter(|n| n.to_ascii_lowercase().starts_with(&prefix))
-                .map(String::as_str)
-                .collect()
+    let p = pattern.to_ascii_lowercase();
+    let test: Box<dyn Fn(&str) -> bool> = match (p.strip_prefix('*'), p.strip_suffix('*')) {
+        (Some(_), Some(_)) if p.len() >= 2 => {
+            let mid = p[1..p.len() - 1].to_string();
+            Box::new(move |n| n.contains(&mid))
         }
-        None => installed
-            .iter()
-            .filter(|n| n.eq_ignore_ascii_case(pattern))
-            .map(String::as_str)
-            .collect(),
-    }
+        (Some(suffix), None) => {
+            let suffix = suffix.to_string();
+            Box::new(move |n| n.ends_with(&suffix))
+        }
+        (None, Some(prefix)) => {
+            let prefix = prefix.to_string();
+            Box::new(move |n| n.starts_with(&prefix))
+        }
+        _ => Box::new(move |n| n == p),
+    };
+    installed
+        .iter()
+        .filter(|n| test(&n.to_ascii_lowercase()))
+        .map(String::as_str)
+        .collect()
 }
 
 #[cfg(windows)]
@@ -260,5 +268,11 @@ mod tests {
             vec!["CDPUserSvc_1a2b", "cdpusersvc_9z"]
         );
         assert!(expand("Nope", &installed).is_empty());
+        let apps = [
+            "4DF9E0F8.Netflix".to_string(),
+            "Facebook.InstagramBeta".to_string(),
+        ];
+        assert_eq!(expand("*.netflix", &apps), vec!["4DF9E0F8.Netflix"]);
+        assert_eq!(expand("*instagram*", &apps), vec!["Facebook.InstagramBeta"]);
     }
 }
