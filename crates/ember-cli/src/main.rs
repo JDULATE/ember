@@ -176,9 +176,18 @@ fn run_profile(engine: &mut SysEngine, tweaks: &[Tweak], args: &[String]) -> Res
             Ok(())
         }
         [c, which] if c == "apply" => {
+            // "minimo" finds "Mínimo".
+            let fold = |s: &str| {
+                s.to_lowercase()
+                    .replace('á', "a")
+                    .replace('é', "e")
+                    .replace('í', "i")
+                    .replace('ó', "o")
+                    .replace('ú', "u")
+            };
             let profile = match profiles::builtin()
                 .into_iter()
-                .find(|p| p.name.to_lowercase() == which.to_lowercase())
+                .find(|p| fold(&p.name) == fold(which))
             {
                 Some(p) => p,
                 None => {

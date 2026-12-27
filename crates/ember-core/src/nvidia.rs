@@ -19,24 +19,66 @@ fn err(msg: impl Into<String>) -> Error {
     }
 }
 
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+/// Every setting Ember reads. Opening a DRS session loads the driver's whole
+/// settings store (~200 ms), so they are read together once per process.
+const KNOWN: [u32; 2] = [POWER_MODE, LOW_LATENCY];
+
+/// `None` until the first read; then the values, or why NVAPI is unusable.
+static CACHE: Mutex<Option<Result<HashMap<u32, Option<u32>>, String>>> = Mutex::new(None);
+
+fn cached<R>(f: impl FnOnce(&Result<HashMap<u32, Option<u32>>, String>) -> R) -> R {
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let values = cache.get_or_insert_with(|| {
+        imp::with_session(false, |s| {
+            let mut map = HashMap::new();
+            for id in KNOWN {
+                map.insert(id, s.get(id)?);
+            }
+            Ok(map)
+        })
+        .map_err(|e| e.to_string())
+    });
+    f(values)
+}
+
+fn remember(id: u32, value: Option<u32>) {
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(Ok(map)) = cache.as_mut() {
+        map.insert(id, value);
+    }
+}
+
 /// The value a setting has in the global profile, or `None` when the user
 /// never changed it from the driver's default.
 pub fn global(id: u32) -> Result<Option<u32>, Error> {
-    imp::with_session(false, |s| s.get(id))
+    if !KNOWN.contains(&id) {
+        return imp::with_session(false, |s| s.get(id));
+    }
+    cached(|values| match values {
+        Ok(map) => Ok(map.get(&id).copied().flatten()),
+        Err(msg) => Err(err(msg.clone())),
+    })
 }
 
 pub fn set_global(id: u32, value: u32) -> Result<(), Error> {
-    imp::with_session(true, |s| s.set(id, value))
+    imp::with_session(true, |s| s.set(id, value))?;
+    remember(id, Some(value));
+    Ok(())
 }
 
 /// Puts a setting back to the driver's default.
 pub fn reset_global(id: u32) -> Result<(), Error> {
-    imp::with_session(true, |s| s.delete(id))
+    imp::with_session(true, |s| s.delete(id))?;
+    remember(id, None);
+    Ok(())
 }
 
 /// Whether this PC has an NVIDIA driver with NVAPI.
 pub fn available() -> bool {
-    imp::with_session(false, |_| Ok(())).is_ok()
+    cached(|values| values.is_ok())
 }
 
 #[cfg(windows)]

@@ -226,13 +226,25 @@ fn run_toggle(ui: &AppWindow, state: &Rc<RefCell<State>>, id: &str) {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let engine = ember_core::system_engine();
+    // NVIDIA settings take ~200 ms to read: they are checked after the window
+    // is up, and show as busy until then.
+    let slow = |t: &Tweak| t.action.and_then(|a| a.nvidia_setting()).is_some();
     let entries: Vec<Entry> = catalog::builtin()?
         .into_iter()
         .map(|tweak| Entry {
-            status: engine.status(&tweak).unwrap_or(Status::NotApplied),
+            status: if slow(&tweak) {
+                Status::NotApplied
+            } else {
+                engine.status(&tweak).unwrap_or(Status::NotApplied)
+            },
+            busy: slow(&tweak),
             tweak,
-            busy: false,
         })
+        .collect();
+    let deferred: Vec<Tweak> = entries
+        .iter()
+        .filter(|e| e.busy)
+        .map(|e| e.tweak.clone())
         .collect();
 
     let mut nav = vec![
@@ -313,6 +325,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     tools::install(&ui);
     extra::install(&ui, &state);
+
+    if !deferred.is_empty() {
+        let weak = ui.as_weak();
+        thread::spawn(move || {
+            let engine = ember_core::system_engine();
+            let statuses: Vec<(String, Status)> = deferred
+                .iter()
+                .map(|t| (t.id.clone(), engine.status(t).unwrap_or(Status::NotApplied)))
+                .collect();
+            let _ = weak.upgrade_in_event_loop(move |ui| {
+                STATE.with(|cell| {
+                    if let Some(state) = cell.borrow().as_ref() {
+                        let mut st = state.borrow_mut();
+                        for (id, status) in statuses {
+                            if let Some(e) = st.entries.iter_mut().find(|e| e.tweak.id == id) {
+                                e.busy = false;
+                                e.status = status;
+                            }
+                        }
+                        refresh(&ui, &st);
+                    }
+                });
+            });
+        });
+    }
 
     // Debug builds only: open on a given page, for screenshots and manual checks.
     #[cfg(debug_assertions)]
