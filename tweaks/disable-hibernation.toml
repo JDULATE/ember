@@ -8,3 +8,6 @@ credit = "Sparkle (tweaks/disable-hibernation)"
 [[run]]
 apply = ["powercfg", "/hibernate", "off"]
 revert = ["powercfg", "/hibernate", "on"]
+# Windows keeps the state here; if hibernation is already off, nothing is run
+# and revert leaves it off.
+check = { path = 'HKLM\SYSTEM\CurrentControlSet\Control\Power', name = "HibernateEnabled", value = { dword = 0 } }

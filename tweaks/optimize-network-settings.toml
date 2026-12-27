@@ -1,11 +1,13 @@
 id = "optimize-network-settings"
 title = "Optimizar la red TCP"
-description = "Ajusta TCP para conexiones domésticas: control de congestión CTCP, RSS, ECN, TCP Fast Open y una ventana inicial mayor. Revertir vuelve a los valores de Windows."
+description = "Ajusta TCP para conexiones domésticas: control de congestión CTCP, RSS, ECN y TCP Fast Open. Revertir vuelve a los valores de Windows."
 category = ["Network", "Performance"]
 risk = "safe"
 credit = "Sparkle (tweaks/optimize-network-settings)"
 
-# Sparkle also runs "set heuristics disabled", which current Windows ignores.
+# Sparkle also runs "set heuristics disabled", which current Windows ignores,
+# and "set supplemental template=custom icw=10", which Windows 11 26H2 rejects
+# ("Solicitud no compatible").
 [[run]]
 apply = ["netsh", "int", "tcp", "set", "supplemental", "template=internet", "congestionprovider=ctcp"]
 revert = ["netsh", "int", "tcp", "set", "supplemental", "template=internet", "congestionprovider=default"]
@@ -24,6 +26,3 @@ revert = ["netsh", "int", "tcp", "set", "global", "fastopen=default"]
 [[run]]
 apply = ["netsh", "int", "tcp", "set", "global", "fastopenfallback=enabled"]
 revert = ["netsh", "int", "tcp", "set", "global", "fastopenfallback=default"]
-[[run]]
-apply = ["netsh", "int", "tcp", "set", "supplemental", "template=custom", "icw=10"]
-revert = ["netsh", "int", "tcp", "set", "supplemental", "template=custom", "icw=4"]

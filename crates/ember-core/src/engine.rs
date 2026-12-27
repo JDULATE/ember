@@ -149,9 +149,22 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
             }
         }
         if !tweak.run.is_empty() {
-            // Program results cannot be read back; Ember's own record says it ran.
-            total += 1;
-            matching += usize::from(self.store.load(&tweak.id)?.is_some_and(|b| b.ran));
+            // Programs with a check are read back; for the rest, Ember's own
+            // record says whether they ran.
+            let mut unchecked = false;
+            for op in &tweak.run {
+                match &op.check {
+                    Some(c) => {
+                        total += 1;
+                        matching += usize::from(self.check_holds(c)?);
+                    }
+                    None => unchecked = true,
+                }
+            }
+            if unchecked {
+                total += 1;
+                matching += usize::from(self.store.load(&tweak.id)?.is_some_and(|b| b.ran));
+            }
         }
         if let Some(a) = tweak.action {
             total += 1;
@@ -164,6 +177,10 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
             m if m == total => Status::Applied,
             m => Status::Partial { matching: m, total },
         })
+    }
+
+    fn check_holds(&self, c: &crate::model::RunCheck) -> Result<bool, Error> {
+        Ok(self.sys.get(&c.path, &c.name)?.and_then(|v| v.decode()).as_ref() == Some(&c.value))
     }
 
     pub fn has_backup(&self, tweak: &Tweak) -> Result<bool, Error> {
@@ -229,6 +246,7 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
             power,
             apps,
             ran: false,
+            skipped_runs: Vec::new(),
             action: None,
         })
     }
@@ -305,11 +323,22 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
 
         if !tweak.run.is_empty() {
             if !backup.ran {
+                // Changes the PC already had are left out of the undo.
+                for (i, op) in tweak.run.iter().enumerate() {
+                    if let Some(c) = &op.check
+                        && self.check_holds(c)?
+                    {
+                        backup.skipped_runs.push(i);
+                    }
+                }
                 // Recorded first, so a run that fails halfway can still be undone.
                 backup.ran = true;
                 self.store.save(&backup)?;
             }
-            for op in &tweak.run {
+            for (i, op) in tweak.run.iter().enumerate() {
+                if backup.skipped_runs.contains(&i) {
+                    continue;
+                }
                 self.sys.run(&op.apply)?;
             }
         }
@@ -364,12 +393,29 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
         Ok(())
     }
 
-    fn undo_runs(&mut self, tweak: &Tweak, warnings: &mut Vec<String>) {
-        for op in tweak.run.iter().rev() {
+    /// Runs the undo of every program except those in `skip`. Without a
+    /// backup (`skip` is None), programs whose check shows the change is not
+    /// in effect are left alone too.
+    fn undo_runs(
+        &mut self,
+        tweak: &Tweak,
+        skip: Option<&[usize]>,
+        warnings: &mut Vec<String>,
+    ) -> Result<(), Error> {
+        for (i, op) in tweak.run.iter().enumerate().rev() {
+            let leave = match (skip, &op.check) {
+                (Some(skip), _) => skip.contains(&i),
+                (None, Some(c)) => !self.check_holds(c)?,
+                (None, None) => false,
+            };
+            if leave {
+                continue;
+            }
             if let Err(e) = self.sys.run(&op.revert) {
                 warnings.push(e.to_string());
             }
         }
+        Ok(())
     }
 
     fn restore_registry(&mut self, entries: &[BackupEntry]) -> Result<(), Error> {
@@ -405,7 +451,7 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
             }
         }
         if b.ran {
-            self.undo_runs(tweak, warnings);
+            self.undo_runs(tweak, Some(&b.skipped_runs), warnings)?;
         }
         self.reinstall(tweak, &b.apps, warnings)?;
         if let (Some(a), Some(ab)) = (tweak.action, &b.action) {
@@ -450,7 +496,7 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
                 if tweak.power_plan.is_some() {
                     self.sys.set_active_scheme(power::BALANCED)?;
                 }
-                self.undo_runs(tweak, &mut warnings);
+                self.undo_runs(tweak, None, &mut warnings)?;
                 if !tweak.apps.is_empty() {
                     // Without a record of what was installed, reinstalling every
                     // app in the list could add ones this PC never had.
@@ -1009,5 +1055,49 @@ mod tests {
         assert_eq!(b.action.unwrap().state.as_deref(), Some("previous"));
         e.revert(&t).unwrap();
         assert_eq!(e.status(&t).unwrap(), Status::NotApplied);
+    }
+
+    const HIBERNATE: &str = r#"
+        id = "hib"
+        title = "t"
+        description = "d"
+        category = ["Performance"]
+        risk = "caution"
+        [[run]]
+        apply = ["powercfg", "/hibernate", "off"]
+        revert = ["powercfg", "/hibernate", "on"]
+        check = { path = 'HKLM\SYSTEM\CurrentControlSet\Control\Power', name = "HibernateEnabled", value = { dword = 0 } }
+    "#;
+
+    #[test]
+    fn a_change_the_pc_already_had_is_not_undone() {
+        // Hibernation already off: apply runs nothing and revert must not turn it on.
+        let sys = MemSystem::new().with(
+            "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power",
+            "HibernateEnabled",
+            RegValue::Dword(0),
+        );
+        let mut e = Engine::new(sys, MemStore::default());
+        let t = tweak(HIBERNATE);
+        assert_eq!(e.status(&t).unwrap(), Status::Applied);
+        e.apply(&t).unwrap();
+        e.revert(&t).unwrap();
+        assert!(e.sys.ran.is_empty(), "{:?}", e.sys.ran);
+    }
+
+    #[test]
+    fn checked_runs_report_the_real_state() {
+        let sys = MemSystem::new().with(
+            "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power",
+            "HibernateEnabled",
+            RegValue::Dword(1),
+        );
+        let mut e = Engine::new(sys, MemStore::default());
+        let t = tweak(HIBERNATE);
+        assert_eq!(e.status(&t).unwrap(), Status::NotApplied);
+        e.apply(&t).unwrap();
+        assert_eq!(e.sys.ran, [t.run[0].apply.clone()]);
+        e.revert(&t).unwrap();
+        assert_eq!(e.sys.ran.len(), 2);
     }
 }

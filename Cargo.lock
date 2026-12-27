@@ -1041,7 +1041,7 @@ dependencies = [
 
 [[package]]
 name = "ember"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "embed-manifest",
  "embed-resource",
@@ -1052,14 +1052,14 @@ dependencies = [
 
 [[package]]
 name = "ember-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ember-core",
 ]
 
 [[package]]
 name = "ember-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
