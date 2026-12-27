@@ -1,0 +1,8 @@
+id = "nvidia-max-performance"
+title = "NVIDIA: máximo rendimiento"
+description = "Pone «Modo de control de energía» en «Preferir rendimiento máximo» en la configuración global del panel de NVIDIA: la gráfica no baja de frecuencia en mitad de una partida. Gasta algo más de energía en reposo. Solo tiene efecto con una gráfica NVIDIA."
+category = ["GPU", "Gaming"]
+risk = "safe"
+credit = "NVIDIA Control Panel (NVAPI)"
+
+action = "nvidia-max-performance"

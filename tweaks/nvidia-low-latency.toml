@@ -1,0 +1,8 @@
+id = "nvidia-low-latency"
+title = "NVIDIA: modo de baja latencia"
+description = "Activa «Modo de baja latencia» en la configuración global del panel de NVIDIA: el procesador prepara como mucho un fotograma por adelantado, así que la imagen responde antes al ratón. En juegos con NVIDIA Reflex manda Reflex. Solo tiene efecto con una gráfica NVIDIA."
+category = ["GPU", "Gaming"]
+risk = "safe"
+credit = "NVIDIA Control Panel (NVAPI)"
+
+action = "nvidia-low-latency"
