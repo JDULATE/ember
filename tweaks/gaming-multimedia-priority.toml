@@ -1,0 +1,33 @@
+id = "gaming-multimedia-priority"
+title = "Prioridad para juegos"
+description = "El programador multimedia de Windows reserva menos CPU para tareas de fondo y da prioridad alta de CPU y disco a los juegos. Quita además el límite de paquetes de red que aplica mientras suena audio o vídeo."
+category = ["Gaming", "Performance"]
+risk = "safe"
+reboot_required = true
+credit = "WinUtil de Chris Titus Tech"
+
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
+name = "SystemResponsiveness"
+value = { dword = 10 }
+revert = { dword = 20 }
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
+name = "NetworkThrottlingIndex"
+value = { dword = 0xFFFFFFFF }
+revert = { dword = 10 }
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
+name = "Priority"
+value = { dword = 6 }
+revert = { dword = 2 }
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
+name = "Scheduling Category"
+value = { string = "High" }
+revert = { string = "Medium" }
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
+name = "SFIO Priority"
+value = { string = "High" }
+revert = { string = "Normal" }

@@ -42,6 +42,34 @@ export struct InfoItem {
     value: string,
 }
 
+export struct StartupItem {
+    index: int,
+    name: string,
+    command: string,
+    source: string,
+    all-users: bool,
+    enabled: bool,
+}
+
+export struct ProfileItem {
+    index: int,
+    name: string,
+    description: string,
+    applied: int,
+    total: int,
+}
+
+export struct ProgramItem {
+    index: int,
+    name: string,
+    group: string,
+    // Shown before the first program of each group.
+    first-in-group: bool,
+    selected: bool,
+    // 0 idle, 1 installing, 2 installed, 3 failed
+    state: int,
+}
+
 global Palette {
     out property <color> bg: #121214;
     out property <color> panel: #1a1a1e;
@@ -106,8 +134,8 @@ component NavItem inherits Rectangle {
     in property <int> count;
     in property <bool> selected;
     callback clicked;
-    height: 34px;
-    border-radius: 8px;
+    height: 29px;
+    border-radius: 7px;
     background: selected ? Palette.accent.transparentize(0.85) : touch.has-hover ? Palette.card : transparent;
     touch := TouchArea {
         clicked => { root.clicked(); }
@@ -195,13 +223,6 @@ component TweakCard inherits Rectangle {
     }
 }
 
-component SectionLabel inherits Text {
-    color: Palette.muted.transparentize(0.2);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.8px;
-}
-
 component Check inherits Rectangle {
     in property <bool> checked;
     callback toggled;
@@ -223,6 +244,177 @@ component Check inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
+}
+
+component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled;
+    width: 40px;
+    height: 22px;
+    border-radius: 11px;
+    opacity: enabled ? 1 : 0.4;
+    background: on ? Palette.ok : Palette.border;
+    animate background { duration: 120ms; }
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.toggled(); }
+    }
+    Rectangle {
+        y: 3px;
+        x: root.on ? root.width - self.width - 3px : 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: root.on ? #ffffff : Palette.muted;
+        animate x { duration: 120ms; }
+    }
+}
+
+component PageHeader inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    alignment: center;
+    Text { text: root.title; color: Palette.text; font-size: 20px; font-weight: 700; }
+    Text { text: root.subtitle; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
+}
+
+component Notice inherits Rectangle {
+    in property <string> text;
+    height: 38px;
+    border-radius: 8px;
+    background: Palette.warn.transparentize(0.85);
+    Text {
+        x: 12px;
+        width: parent.width - 24px;
+        text: root.text;
+        color: Palette.warn;
+        font-size: 13px;
+        vertical-alignment: center;
+        height: parent.height;
+    }
+}
+
+component StartupRow inherits Rectangle {
+    in property <StartupItem> item;
+    in property <bool> elevated;
+    callback toggled(int);
+    border-radius: 12px;
+    background: Palette.card;
+    border-width: 1px;
+    border-color: Palette.border;
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+        VerticalLayout {
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text { text: item.name; color: item.enabled ? Palette.text : Palette.muted; font-size: 14px; font-weight: 600; vertical-alignment: center; }
+                Pill { text: item.source; tone: Palette.muted; }
+                if item.all-users: Pill { text: "Todos los usuarios"; tone: root.elevated ? Palette.muted : Palette.warn; }
+            }
+            Text { text: item.command; color: Palette.muted.transparentize(0.3); font-size: 11px; overflow: elide; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Text {
+                text: item.enabled ? "Arranca" : "No arranca";
+                color: item.enabled ? Palette.ok : Palette.muted;
+                font-size: 12px;
+                horizontal-alignment: right;
+                width: 76px;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Switch {
+                on: item.enabled;
+                enabled: !item.all-users || root.elevated;
+                toggled => { root.toggled(item.index); }
+            }
+        }
+    }
+}
+
+component ProfileCard inherits Rectangle {
+    in property <ProfileItem> item;
+    in property <bool> enabled;
+    callback apply(int);
+    height: body.preferred-height;
+    border-radius: 12px;
+    background: Palette.card;
+    border-width: 1px;
+    border-color: item.applied == item.total ? Palette.ok.transparentize(0.6) : Palette.border;
+    body := HorizontalLayout {
+        padding: 16px;
+        spacing: 16px;
+        VerticalLayout {
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text { text: item.name; color: Palette.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+                Pill {
+                    text: item.applied + " de " + item.total + " aplicados";
+                    tone: item.applied == item.total ? Palette.ok : item.applied > 0 ? Palette.warn : Palette.muted;
+                }
+            }
+            Text { text: item.description; color: Palette.muted; font-size: 13px; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            ActionButton {
+                text: item.applied == item.total ? "Aplicado" : "Aplicar";
+                primary: item.applied != item.total;
+                enabled: root.enabled && item.applied != item.total;
+                clicked => { root.apply(item.index); }
+            }
+        }
+    }
+}
+
+component ProgramRow inherits Rectangle {
+    in property <ProgramItem> item;
+    in property <bool> enabled;
+    callback toggled(int);
+    height: 40px;
+    border-radius: 8px;
+    background: touch.has-hover ? Palette.card-hover : Palette.card;
+    touch := TouchArea {
+        enabled: root.enabled && item.state != 2;
+        mouse-cursor: self.enabled ? pointer : default;
+        clicked => { root.toggled(item.index); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Check {
+                checked: item.selected || item.state == 2;
+                toggled => { if (root.enabled && item.state != 2) { root.toggled(item.index); } }
+            }
+        }
+        Text { text: item.name; color: Palette.text; font-size: 13px; vertical-alignment: center; }
+        Text {
+            text: item.state == 1 ? "Instalando…" : item.state == 2 ? "Instalado" : item.state == 3 ? "Error" : "";
+            color: item.state == 2 ? Palette.ok : item.state == 3 ? Palette.danger : Palette.muted;
+            font-size: 12px;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+        }
+    }
+}
+
+component SectionLabel inherits Text {
+    color: Palette.muted.transparentize(0.2);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
 }
 
 component CleanRow inherits Rectangle {
@@ -342,6 +534,7 @@ export component AppWindow inherits Window {
     in property <bool> confirm-open;
     in property <string> confirm-title;
     in property <string> confirm-text;
+    in property <string> confirm-button: "Aplicar igualmente";
 
     callback toggle(string);
     callback filter-changed();
@@ -371,6 +564,24 @@ export component AppWindow inherits Window {
     callback restore-point();
     callback open-restore();
 
+    in property <[StartupItem]> startup-items;
+    in property <string> startup-summary;
+    callback startup-toggle(int);
+
+    in property <[ProfileItem]> profile-items;
+    in property <bool> profiles-busy;
+    in property <int> backup-count;
+    callback profile-apply(int);
+    callback profile-export();
+    callback profile-import();
+    callback revert-all();
+
+    in property <[ProgramItem]> program-items;
+    in property <bool> install-busy;
+    in property <int> install-selected;
+    callback program-toggle(int);
+    callback install-run();
+
     HorizontalLayout {
         // Sidebar
         Rectangle {
@@ -378,9 +589,9 @@ export component AppWindow inherits Window {
             background: Palette.panel;
             VerticalLayout {
                 padding: 16px;
-                spacing: 4px;
+                spacing: 2px;
                 HorizontalLayout {
-                    padding-bottom: 18px;
+                    padding-bottom: 14px;
                     spacing: 10px;
                     Image { source: @image-url("icon.png"); width: 28px; height: 28px; }
                     Text {
@@ -402,8 +613,26 @@ export component AppWindow inherits Window {
                         root.filter-changed();
                     }
                 }
-                Rectangle { height: 10px; }
+                Rectangle { height: 8px; }
                 SectionLabel { text: "HERRAMIENTAS"; }
+                NavItem {
+                    text: "Perfiles";
+                    count: -1;
+                    selected: root.page == 5;
+                    clicked => { root.page = 5; root.page-changed(5); }
+                }
+                NavItem {
+                    text: "Inicio de Windows";
+                    count: -1;
+                    selected: root.page == 4;
+                    clicked => { root.page = 4; root.page-changed(4); }
+                }
+                NavItem {
+                    text: "Instalar programas";
+                    count: -1;
+                    selected: root.page == 6;
+                    clicked => { root.page = 6; root.page-changed(6); }
+                }
                 NavItem {
                     text: "Limpieza";
                     count: -1;
@@ -628,6 +857,142 @@ export component AppWindow inherits Window {
             }
             if root.page == 3: Rectangle { }
 
+            // Startup programs
+            if root.page == 4: PageHeader {
+                title: "Inicio de Windows";
+                subtitle: root.startup-summary;
+            }
+            if root.page == 4 && !root.elevated: Notice {
+                text: "Los programas de todos los usuarios solo se pueden cambiar como administrador.";
+            }
+            if root.page == 4: ScrollView {
+                VerticalLayout {
+                    spacing: 10px;
+                    padding-right: 12px;
+                    for s in root.startup-items: StartupRow {
+                        item: s;
+                        elevated: root.elevated;
+                        toggled(i) => { root.startup-toggle(i); }
+                    }
+                    if root.startup-items.length == 0: Text {
+                        text: "Ningún programa arranca con Windows.";
+                        color: Palette.muted;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+
+            // Profiles
+            if root.page == 5: HorizontalLayout {
+                spacing: 12px;
+                PageHeader {
+                    title: "Perfiles";
+                    subtitle: "Varios tweaks de una vez. Los que ya tengas aplicados se quedan como están.";
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ActionButton {
+                        text: "Importar…";
+                        primary: false;
+                        enabled: !root.profiles-busy;
+                        clicked => { root.profile-import(); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ActionButton {
+                        text: "Exportar…";
+                        primary: false;
+                        enabled: !root.profiles-busy;
+                        clicked => { root.profile-export(); }
+                    }
+                }
+            }
+            if root.page == 5 && !root.elevated: Notice {
+                text: "Abre Ember como administrador: casi todos los perfiles tienen tweaks marcados como Admin.";
+            }
+            if root.page == 5: ScrollView {
+                VerticalLayout {
+                    spacing: 10px;
+                    padding-right: 12px;
+                    for p in root.profile-items: ProfileCard {
+                        item: p;
+                        enabled: !root.profiles-busy;
+                        apply(i) => { root.profile-apply(i); }
+                    }
+                    Rectangle {
+                        border-radius: 12px;
+                        background: Palette.card;
+                        border-width: 1px;
+                        border-color: Palette.danger.transparentize(0.6);
+                        height: undo.preferred-height;
+                        undo := HorizontalLayout {
+                            padding: 16px;
+                            spacing: 16px;
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text { text: "Revertir todo"; color: Palette.text; font-size: 15px; font-weight: 600; }
+                                Text {
+                                    text: root.backup-count == 0
+                                        ? "Ember no tiene cambios guardados: no hay nada que deshacer."
+                                        : "Deshace los " + root.backup-count + " tweaks que Ember aplicó y deja tus valores de antes.";
+                                    color: Palette.muted;
+                                    font-size: 13px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                ActionButton {
+                                    width: 130px;
+                                    text: root.profiles-busy ? "…" : "Revertir todo";
+                                    primary: false;
+                                    enabled: !root.profiles-busy && root.backup-count > 0;
+                                    clicked => { root.revert-all(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Program installer
+            if root.page == 6: HorizontalLayout {
+                spacing: 12px;
+                PageHeader {
+                    title: "Instalar programas";
+                    subtitle: "Con winget, desde la web oficial de cada programa, sin asistentes ni barras de herramientas.";
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ActionButton {
+                        width: 170px;
+                        text: root.install-busy ? "Instalando…" : root.install-selected > 0 ? "Instalar (" + root.install-selected + ")" : "Instalar";
+                        enabled: !root.install-busy && root.install-selected > 0;
+                        clicked => { root.install-run(); }
+                    }
+                }
+            }
+            if root.page == 6: ScrollView {
+                VerticalLayout {
+                    spacing: 6px;
+                    padding-right: 12px;
+                    for p in root.program-items: VerticalLayout {
+                        spacing: 6px;
+                        if p.first-in-group: SectionLabel {
+                            text: p.group;
+                            height: 26px;
+                            vertical-alignment: bottom;
+                        }
+                        ProgramRow {
+                            item: p;
+                            enabled: !root.install-busy;
+                            toggled(i) => { root.program-toggle(i); }
+                        }
+                    }
+                }
+            }
+
             Text {
                 text: root.message;
                 color: Palette.muted;
@@ -668,7 +1033,7 @@ export component AppWindow inherits Window {
                     alignment: end;
                     spacing: 10px;
                     ActionButton { text: "Cancelar"; primary: false; clicked => { root.confirm(false); } }
-                    ActionButton { width: 150px; text: "Aplicar igualmente"; clicked => { root.confirm(true); } }
+                    ActionButton { width: 150px; text: root.confirm-button; clicked => { root.confirm(true); } }
                 }
             }
         }

@@ -14,9 +14,9 @@ pub trait Apps {
     fn reinstall_app(&mut self, store_id: &str) -> Result<(), Error>;
 }
 
-/// Runs winget to install a Store app, as the normal user: the Store refuses
+/// Runs winget to install an app (`source` is `winget` or `msstore`), as the normal user: the Store refuses
 /// installs from an elevated process for some apps.
-pub(crate) fn winget_install(id: &str, source: &str) -> Result<(), Error> {
+pub fn winget_install(id: &str, source: &str) -> Result<(), Error> {
     let args: Vec<String> = [
         "install",
         "--id",

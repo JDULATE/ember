@@ -62,3 +62,33 @@ fn reads_real_power_plans() {
     let schemes = WinSystem.schemes().unwrap();
     assert!(schemes.contains(&active), "{active} not in {schemes:?}");
 }
+
+#[cfg(windows)]
+#[test]
+fn scheduled_tasks_are_read() {
+    use ember_core::tasks::Tasks;
+    let sys = ember_core::registry::WinSystem;
+    // Present on every Windows 10 and 11 install.
+    assert!(
+        sys.task_enabled(r"\Microsoft\Windows\Windows Error Reporting\QueueReporting")
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(
+        sys.task_enabled(r"\Microsoft\Windows\EmberNoSuchTask").unwrap(),
+        None
+    );
+    assert_eq!(sys.task_enabled(r"\NoSuchFolder\X").unwrap(), None);
+}
+
+#[cfg(windows)]
+#[test]
+fn nvidia_settings_are_read_when_there_is_a_card() {
+    use ember_core::nvidia;
+    if !nvidia::available() {
+        return;
+    }
+    // Reading never fails on a PC with the driver; the value is the user's own.
+    println!("power mode: {:?}", nvidia::global(nvidia::POWER_MODE).unwrap());
+    println!("low latency: {:?}", nvidia::global(nvidia::LOW_LATENCY).unwrap());
+}

@@ -12,6 +12,7 @@ use crate::model::RegValue;
 /// Registry value types, with their Win32 numbers.
 pub const REG_SZ: u32 = 1;
 pub const REG_EXPAND_SZ: u32 = 2;
+pub const REG_BINARY: u32 = 3;
 pub const REG_DWORD: u32 = 4;
 pub const REG_QWORD: u32 = 11;
 
@@ -153,6 +154,10 @@ impl From<&RegValue> for RawValue {
                 vtype: REG_EXPAND_SZ,
                 bytes: utf16_bytes(s),
             },
+            RegValue::Binary(b) => RawValue {
+                vtype: REG_BINARY,
+                bytes: b.clone(),
+            },
         }
     }
 }
@@ -169,6 +174,7 @@ impl RawValue {
             ))),
             REG_SZ => Some(RegValue::String(utf16_string(&self.bytes))),
             REG_EXPAND_SZ => Some(RegValue::ExpandString(utf16_string(&self.bytes))),
+            REG_BINARY => Some(RegValue::Binary(self.bytes.clone())),
             _ => None,
         }
     }
@@ -184,6 +190,10 @@ pub trait Registry {
     fn key_exists(&self, path: &RegPath) -> Result<bool, Error>;
     /// Deletes the key and everything under it.
     fn delete_key(&mut self, path: &RegPath) -> Result<(), Error>;
+    /// Names of the key's direct subkeys; empty when the key is missing.
+    fn subkeys(&self, path: &RegPath) -> Result<Vec<String>, Error>;
+    /// The key's values with their names; empty when the key is missing.
+    fn values(&self, path: &RegPath) -> Result<Vec<(String, RawValue)>, Error>;
 }
 
 /// An in-memory Windows (registry, services, power plans) for tests and dry runs.
@@ -210,6 +220,8 @@ pub struct MemSystem {
     pub failing_programs: std::collections::BTreeSet<String>,
     /// Actions currently in effect.
     pub actions: Vec<crate::model::Action>,
+    /// Scheduled tasks by lowercased path, and whether each is enabled.
+    pub tasks: BTreeMap<String, bool>,
 }
 
 impl MemSystem {
@@ -262,6 +274,29 @@ impl Registry for MemSystem {
         self.keys.retain(|(h, s), _| !under(h, s));
         self.values.retain(|((h, s), _), _| !under(h, s));
         Ok(())
+    }
+
+    fn subkeys(&self, path: &RegPath) -> Result<Vec<String>, Error> {
+        let (hive, sub) = path.folded();
+        let prefix = format!("{sub}\\");
+        let mut out: Vec<String> = self
+            .keys
+            .keys()
+            .filter(|(h, s)| *h == hive && s.starts_with(&prefix))
+            .filter_map(|(_, s)| s[prefix.len()..].split('\\').next().map(str::to_string))
+            .collect();
+        out.dedup();
+        Ok(out)
+    }
+
+    fn values(&self, path: &RegPath) -> Result<Vec<(String, RawValue)>, Error> {
+        let key = path.folded();
+        Ok(self
+            .values
+            .iter()
+            .filter(|((k, _), _)| *k == key)
+            .map(|((_, n), v)| (n.clone(), v.clone()))
+            .collect())
     }
 }
 
@@ -388,6 +423,34 @@ mod win {
             match parent_key.delete_subkey_all(leaf) {
                 Err(e) if !not_found(&e) => Err(err(path, "", e)),
                 _ => Ok(()),
+            }
+        }
+
+        fn subkeys(&self, path: &RegPath) -> Result<Vec<String>, Error> {
+            match root(path.hive).open_subkey_with_flags(&path.subkey, KEY_READ | KEY_WOW64_64KEY) {
+                Ok(k) => Ok(k.enum_keys().filter_map(Result::ok).collect()),
+                Err(e) if not_found(&e) => Ok(Vec::new()),
+                Err(e) => Err(err(path, "", e)),
+            }
+        }
+
+        fn values(&self, path: &RegPath) -> Result<Vec<(String, RawValue)>, Error> {
+            match root(path.hive).open_subkey_with_flags(&path.subkey, KEY_READ | KEY_WOW64_64KEY) {
+                Ok(k) => Ok(k
+                    .enum_values()
+                    .filter_map(Result::ok)
+                    .map(|(n, v)| {
+                        (
+                            n,
+                            RawValue {
+                                vtype: v.vtype as u32,
+                                bytes: v.bytes.into_owned(),
+                            },
+                        )
+                    })
+                    .collect()),
+                Err(e) if not_found(&e) => Ok(Vec::new()),
+                Err(e) => Err(err(path, "", e)),
             }
         }
     }

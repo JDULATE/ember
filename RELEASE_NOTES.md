@@ -1,3 +1,24 @@
+## Novedades de la 0.2.0
+
+- **Perfiles:** «Mínimo», «Juegos» y «Privacidad» aplican varios tweaks de una vez, después de enseñarte la lista. Puedes exportar lo que tienes aplicado a un archivo e importarlo en otro PC.
+- **Revertir todo:** deshace de una vez todos los tweaks que Ember aplicó.
+- **Inicio de Windows:** enciende y apaga los programas que arrancan con Windows, como el Administrador de tareas, sin borrar nada.
+- **Instalar programas:** 32 programas populares (navegadores, Steam, Discord, VLC, 7-Zip…) instalados con winget desde su fuente oficial.
+- **11 tweaks nuevos (52 en total):**
+  - Anuncios del menú Inicio y de Configuración.
+  - Tareas programadas de telemetría.
+  - Que Windows Update no instale drivers.
+  - No compartir actualizaciones con otros PC.
+  - Prioridad multimedia para juegos.
+  - Algoritmo de Nagle, en todos los adaptadores.
+  - Efectos visuales para rendimiento.
+  - Limitación de energía.
+  - Suspensión selectiva de USB.
+  - NVIDIA: máximo rendimiento.
+  - NVIDIA: modo de baja latencia.
+- Los ajustes de NVIDIA se cambian con NVAPI, la interfaz del propio driver, sin el panel de control ni programas aparte. Si no hay una gráfica NVIDIA, los perfiles se los saltan.
+- Verificado con permisos de administrador en un PC real: cada tweak nuevo se aplicó y se revirtió, y el sistema quedó exactamente como estaba.
+
 ## Novedades de la 0.1.1
 
 - **Hibernación:** si ya estaba desactivada, revertir el tweak ya no la activa. Los comandos del sistema pueden comprobar en el registro si su cambio ya estaba hecho; en ese caso Ember no los ejecuta y no los deshace al revertir.

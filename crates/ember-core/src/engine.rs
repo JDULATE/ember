@@ -5,17 +5,20 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::Error;
 use crate::actions::Actions;
 use crate::apps::Apps;
+use crate::backup::TaskBackup;
 use crate::backup::{ActionBackup, Backup, BackupEntry, BackupStore, PowerBackup, ServiceBackup};
+use crate::model::RegOp;
 use crate::model::{OnRevert, PowerPlan, Tweak};
 use crate::power::{self, Power};
 use crate::registry::{RawValue, RegPath, Registry};
 use crate::run::Runner;
 use crate::services::{self, Services};
+use crate::tasks::Tasks;
 
 /// Everything the engine touches: the registry, services, power plans, Store
 /// apps, system programs and the special actions.
-pub trait Platform: Registry + Services + Power + Apps + Runner + Actions {}
-impl<T: Registry + Services + Power + Apps + Runner + Actions> Platform for T {}
+pub trait Platform: Registry + Services + Power + Apps + Runner + Actions + Tasks {}
+impl<T: Registry + Services + Power + Apps + Runner + Actions + Tasks> Platform for T {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
@@ -72,6 +75,36 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
             .collect())
     }
 
+    /// The tweak's registry operations, with a `*` key in a path expanded to
+    /// every subkey that exists there, such as one per network adapter.
+    fn reg_ops(&self, tweak: &Tweak) -> Result<Vec<RegOp>, Error> {
+        let mut out = Vec::with_capacity(tweak.registry.len());
+        for op in &tweak.registry {
+            let sub = &op.path.subkey;
+            let star = sub.split('\\').position(|p| p == "*");
+            let Some(idx) = star else {
+                out.push(op.clone());
+                continue;
+            };
+            let parts: Vec<&str> = sub.split('\\').collect();
+            let parent = RegPath {
+                hive: op.path.hive,
+                subkey: parts[..idx].join("\\"),
+            };
+            for child in self.sys.subkeys(&parent)? {
+                let mut p = parts.clone();
+                p[idx] = &child;
+                let mut o = op.clone();
+                o.path = RegPath {
+                    hive: op.path.hive,
+                    subkey: p.join("\\"),
+                };
+                out.push(o);
+            }
+        }
+        Ok(out)
+    }
+
     /// True when the plan's stored name is Ultimate Performance's.
     fn is_ultimate(&self, guid: &str) -> Result<bool, Error> {
         if guid.eq_ignore_ascii_case(power::ULTIMATE) {
@@ -98,9 +131,10 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
     }
 
     pub fn status(&self, tweak: &Tweak) -> Result<Status, Error> {
-        let mut total = tweak.registry.len();
+        let ops = self.reg_ops(tweak)?;
+        let mut total = ops.len();
         let mut matching = 0;
-        for op in &tweak.registry {
+        for op in &ops {
             let current = self.sys.get(&op.path, &op.name)?;
             if current.and_then(|v| v.decode()).as_ref() == Some(&op.value) {
                 matching += 1;
@@ -170,6 +204,13 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
             total += 1;
             matching += usize::from(self.sys.action_applied(a)?);
         }
+        for t in &tweak.tasks {
+            // Tasks missing on this edition count neither way.
+            if let Some(enabled) = self.sys.task_enabled(&t.path)? {
+                total += 1;
+                matching += usize::from(!enabled);
+            }
+        }
         Ok(match matching {
             // Nothing left to change, such as apps that are already gone.
             _ if total == 0 => Status::Applied,
@@ -198,8 +239,9 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
     }
 
     fn snapshot(&self, tweak: &Tweak) -> Result<Backup, Error> {
-        let mut entries = Vec::with_capacity(tweak.registry.len());
-        for op in &tweak.registry {
+        let ops = self.reg_ops(tweak)?;
+        let mut entries = Vec::with_capacity(ops.len());
+        for op in &ops {
             entries.push(BackupEntry {
                 path: op.path.clone(),
                 name: op.name.clone(),
@@ -248,6 +290,18 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
             ran: false,
             skipped_runs: Vec::new(),
             action: None,
+            tasks: {
+                let mut v = Vec::new();
+                for t in &tweak.tasks {
+                    if let Some(enabled) = self.sys.task_enabled(&t.path)? {
+                        v.push(TaskBackup {
+                            path: t.path.clone(),
+                            enabled,
+                        });
+                    }
+                }
+                v
+            },
         })
     }
 
@@ -268,10 +322,11 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
             }
         };
 
-        for (i, op) in tweak.registry.iter().enumerate() {
+        for (i, op) in self.reg_ops(tweak)?.iter().enumerate() {
             if let Err(e) = self.sys.set(&op.path, &op.name, &RawValue::from(&op.value)) {
                 // Best effort: undo what this call wrote; the original error wins.
-                if self.restore_registry(&backup.entries[..i]).is_ok() && created_now {
+                let written = &backup.entries[..i.min(backup.entries.len())];
+                if self.restore_registry(written).is_ok() && created_now {
                     let _ = self.store.remove(&tweak.id);
                 }
                 return Err(e);
@@ -349,6 +404,14 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
             let state = self.sys.apply_action(a)?;
             backup.action = Some(ActionBackup { state });
             self.store.save(&backup)?;
+        }
+
+        for t in &tweak.tasks {
+            if self.sys.task_enabled(&t.path)? == Some(true)
+                && let Err(e) = self.sys.set_task_enabled(&t.path, false)
+            {
+                warnings.push(e.to_string());
+            }
         }
 
         Ok(Outcome {
@@ -457,6 +520,13 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
         if let (Some(a), Some(ab)) = (tweak.action, &b.action) {
             self.sys.revert_action(a, ab.state.as_deref())?;
         }
+        for t in &b.tasks {
+            if self.sys.task_enabled(&t.path)? != Some(t.enabled)
+                && let Err(e) = self.sys.set_task_enabled(&t.path, t.enabled)
+            {
+                warnings.push(e.to_string());
+            }
+        }
         Ok(())
     }
 
@@ -471,7 +541,14 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
                 true
             }
             None => {
-                for op in &tweak.registry {
+                for t in &tweak.tasks {
+                    if self.sys.task_enabled(&t.path)? == Some(false)
+                        && let Err(e) = self.sys.set_task_enabled(&t.path, true)
+                    {
+                        warnings.push(e.to_string());
+                    }
+                }
+                for op in &self.reg_ops(tweak)? {
                     match (op.on_revert, &op.revert) {
                         (OnRevert::DeleteKey, _) => self.sys.delete_key(&op.path)?,
                         (OnRevert::DeleteValue, _) => self.sys.delete_value(&op.path, &op.name)?,
@@ -711,6 +788,12 @@ mod tests {
         fn delete_key(&mut self, p: &RegPath) -> Result<(), Error> {
             self.inner.delete_key(p)
         }
+        fn subkeys(&self, p: &RegPath) -> Result<Vec<String>, Error> {
+            self.inner.subkeys(p)
+        }
+        fn values(&self, p: &RegPath) -> Result<Vec<(String, RawValue)>, Error> {
+            self.inner.values(p)
+        }
     }
 
     impl Services for Flaky {
@@ -758,6 +841,15 @@ mod tests {
     impl Runner for Flaky {
         fn run(&mut self, cmd: &[String]) -> Result<(), Error> {
             self.inner.run(cmd)
+        }
+    }
+
+    impl Tasks for Flaky {
+        fn task_enabled(&self, p: &str) -> Result<Option<bool>, Error> {
+            self.inner.task_enabled(p)
+        }
+        fn set_task_enabled(&mut self, p: &str, e: bool) -> Result<(), Error> {
+            self.inner.set_task_enabled(p, e)
         }
     }
 
@@ -1099,5 +1191,95 @@ mod tests {
         assert_eq!(e.sys.ran, [t.run[0].apply.clone()]);
         e.revert(&t).unwrap();
         assert_eq!(e.sys.ran.len(), 2);
+    }
+
+    #[test]
+    fn a_star_key_covers_every_subkey() {
+        let t = tweak(
+            r#"
+            id = "nagle"
+            title = "t"
+            description = "d"
+            category = ["Network"]
+            risk = "safe"
+            [[registry]]
+            path = 'HKLM\SYSTEM\Tcpip\Interfaces\*'
+            name = "TcpNoDelay"
+            value = { dword = 1 }
+            on_revert = "delete-value"
+        "#,
+        );
+        let sys = MemSystem::new()
+            .with("HKLM\\SYSTEM\\Tcpip\\Interfaces\\{a}", "X", RegValue::Dword(0))
+            .with(
+                "HKLM\\SYSTEM\\Tcpip\\Interfaces\\{b}",
+                "TcpNoDelay",
+                RegValue::Dword(0),
+            );
+        let mut e = Engine::new(sys, MemStore::default());
+        assert_eq!(e.status(&t).unwrap(), Status::NotApplied);
+        e.apply(&t).unwrap();
+        assert_eq!(e.status(&t).unwrap(), Status::Applied);
+        e.revert(&t).unwrap();
+        assert_eq!(
+            e.sys.value("HKLM\\SYSTEM\\Tcpip\\Interfaces\\{a}", "TcpNoDelay"),
+            None
+        );
+        assert_eq!(
+            e.sys.value("HKLM\\SYSTEM\\Tcpip\\Interfaces\\{b}", "TcpNoDelay"),
+            Some(RegValue::Dword(0))
+        );
+    }
+
+    #[test]
+    fn tasks_are_disabled_and_restored_as_they_were() {
+        let t = tweak(
+            r#"
+            id = "tasks"
+            title = "t"
+            description = "d"
+            category = ["Privacy"]
+            risk = "safe"
+            tasks = [{ path = '\A\On' }, { path = '\A\Off' }, { path = '\A\Missing' }]
+        "#,
+        );
+        let mut sys = MemSystem::new();
+        sys.tasks.insert("\\a\\on".into(), true);
+        sys.tasks.insert("\\a\\off".into(), false);
+        let mut e = Engine::new(sys, MemStore::default());
+        assert_eq!(
+            e.status(&t).unwrap(),
+            Status::Partial {
+                matching: 1,
+                total: 2
+            }
+        );
+        e.apply(&t).unwrap();
+        assert_eq!(e.status(&t).unwrap(), Status::Applied);
+        e.revert(&t).unwrap();
+        // The one the user had turned off stays off.
+        assert!(e.sys.tasks["\\a\\on"]);
+        assert!(!e.sys.tasks["\\a\\off"]);
+    }
+
+    #[test]
+    fn binary_values_round_trip() {
+        let t = tweak(
+            r#"
+            id = "fx"
+            title = "t"
+            description = "d"
+            category = ["Appearance"]
+            risk = "safe"
+            [[registry]]
+            path = 'HKCU\Control Panel\Desktop'
+            name = "UserPreferencesMask"
+            value = { binary = [144, 18, 3, 128, 16, 0, 0, 0] }
+            revert = { binary = [158, 30, 7, 128, 18, 0, 0, 0] }
+        "#,
+        );
+        let mut e = Engine::new(MemSystem::new(), MemStore::default());
+        e.apply(&t).unwrap();
+        assert_eq!(e.status(&t).unwrap(), Status::Applied);
     }
 }

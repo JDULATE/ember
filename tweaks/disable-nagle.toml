@@ -1,0 +1,18 @@
+id = "disable-nagle"
+title = "Desactivar el algoritmo de Nagle"
+description = "TCP envía cada paquete al momento en lugar de agruparlos, en todos los adaptadores de red. Baja la latencia en juegos que usan TCP (muchos MMO y algunos shooters); en los que usan UDP no cambia nada."
+category = ["Network", "Gaming"]
+risk = "safe"
+reboot_required = true
+credit = "WinUtil de Chris Titus Tech"
+
+[[registry]]
+path = 'HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\*'
+name = "TcpAckFrequency"
+value = { dword = 1 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\*'
+name = "TCPNoDelay"
+value = { dword = 1 }
+on_revert = "delete-value"

@@ -1,0 +1,53 @@
+id = "disable-start-ads"
+title = "Quitar anuncios del menú Inicio y de Configuración"
+description = "Quita las recomendaciones y promociones de apps del menú Inicio, los avisos para usar una cuenta Microsoft, las sugerencias dentro de Configuración, los consejos de Windows y la pantalla «Saca más partido a Windows» tras las actualizaciones."
+category = ["Privacy", "General"]
+risk = "safe"
+recommended = true
+restart_explorer = true
+credit = "WinUtil de Chris Titus Tech"
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "Start_IrisRecommendations"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "Start_AccountNotifications"
+value = { dword = 0 }
+on_revert = "delete-value"
+# Suggested content in Settings.
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338393Enabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353694Enabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-353696Enabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+# Tips and suggestions while using Windows.
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-338389Enabled"
+value = { dword = 0 }
+revert = { dword = 1 }
+# Welcome experience after updates.
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContent-310093Enabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+# "Get even more out of Windows".
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement'
+name = "ScoobeSystemSettingEnabled"
+value = { dword = 0 }
+on_revert = "delete-value"

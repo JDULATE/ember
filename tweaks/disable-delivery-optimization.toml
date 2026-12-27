@@ -1,0 +1,12 @@
+id = "disable-delivery-optimization"
+title = "No compartir actualizaciones con otros PC"
+description = "Windows Update y la Store descargan solo de los servidores de Microsoft, sin enviar trozos de actualizaciones a otros equipos por internet ni por tu red local. Ahorra subida en conexiones lentas."
+category = ["Network", "Privacy"]
+risk = "safe"
+recommended = true
+credit = "Documentación de Microsoft (DODownloadMode)"
+
+[[registry]]
+path = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'
+name = "DODownloadMode"
+value = { dword = 0 }

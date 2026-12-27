@@ -9,7 +9,7 @@
     <img alt="Rust" src="https://img.shields.io/badge/Rust-2024-orange?logo=rust&logoColor=white">
     <img alt="Slint" src="https://img.shields.io/badge/UI-Slint-2379F4">
     <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
-    <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-0.1.1-ff7a3d">
+    <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-0.2.0-ff7a3d">
     <img alt="Licencia" src="https://img.shields.io/badge/licencia-GPL--3.0-blue">
   </p>
 
@@ -34,8 +34,11 @@
 
 | Función | Qué hace |
 | --- | --- |
-| **Tweaks** | 41 tweaks en 9 categorías: registro, servicios, plan de energía, apps de la Store, red, hibernación, Edge, OneDrive, telemetría, Copilot y más. Cada uno muestra si ya está aplicado, su riesgo y si necesita administrador. |
+| **Tweaks** | 52 tweaks en 9 categorías: registro, servicios, tareas programadas, plan de energía, apps de la Store, red, NVIDIA, Edge, OneDrive, telemetría, Copilot y más. Cada uno muestra si ya está aplicado, su riesgo y si necesita administrador. |
 | **Copias exactas** | Antes de cada cambio guarda los valores que tenías: registro, tipo de inicio de cada servicio, plan de energía y apps instaladas. Revertir los restaura tal cual, no a los "valores por defecto". |
+| **Perfiles** | «Mínimo», «Juegos» y «Privacidad» con un clic, después de ver la lista. Exporta lo que tienes aplicado e impórtalo en otro PC. **Revertir todo** lo deshace de una vez. |
+| **Inicio de Windows** | Enciende y apaga los programas que arrancan con Windows, como el Administrador de tareas: no borra nada. |
+| **Instalar programas** | 32 programas populares con winget, desde su fuente oficial y sin asistentes. |
 | **Quitar apps** | Elimina las apps preinstaladas con la API de paquetes de Windows, para todos los usuarios y los nuevos. Al revertir reinstala desde la Store solo las que tenías. |
 | **Limpieza** | Temporales, papelera, caché de Windows Update, shaders de DirectX, miniaturas, volcados y Prefetch, con el tamaño de cada categoría. Analiza 84.000 archivos en ~1,3 s. |
 | **DNS** | Cloudflare, Google, Quad9, OpenDNS y AdGuard en IPv4 e IPv6, con una medición de latencia real para elegir el más rápido. Guarda tu DNS anterior para volver a él. |
@@ -58,7 +61,7 @@ Ember nació como reescritura de [Sparkle](https://github.com/thedogecraft/spark
 | Ventana visible | 1-3 s | **~0,4 s** |
 | RAM | 150-300 MB | **~9 MB** |
 | Aplicar un tweak de registro | 300-800 ms (arranca PowerShell) | **< 1 ms** (API de Windows directa) |
-| Comprobar el estado de los 41 tweaks | un PowerShell por tweak | **~120 ms** en total |
+| Comprobar el estado de los 52 tweaks | un PowerShell por tweak | **~280 ms** en total (~80 ms sin NVIDIA) |
 
 Medido con la versión release en un Ryzen 5 4500 con Windows 11.
 
@@ -89,6 +92,12 @@ ember-cli clean scan                # cuánto se puede limpiar
 ember-cli dns bench                 # latencia de cada DNS
 ember-cli info                      # datos del equipo
 ember-cli restore-point             # crear un punto de restauración
+ember-cli profile apply juegos      # aplicar un perfil (o un archivo .json)
+ember-cli profile export mio.json   # guardar lo aplicado en un perfil
+ember-cli revert-all                # deshacer todo lo que aplicó Ember
+ember-cli startup list              # programas que arrancan con Windows
+ember-cli startup disable Steam     # que no arranque (enable para volver)
+ember-cli install Mozilla.Firefox   # instalar un programa de la lista
 ```
 
 ## ❓ Preguntas frecuentes
@@ -128,7 +137,6 @@ El ejecutable no está firmado, porque un certificado cuesta cientos de euros al
 
 - **Desactivar Defender en tiempo real:** la protección contra alteraciones lo bloquea y Windows lo reactiva solo.
 - **Desactivar BitLocker:** descifra todo el disco durante horas y no se puede deshacer.
-- **Ajustes del panel de NVIDIA:** necesitan la API propietaria de NVIDIA.
 </details>
 
 ## 🧩 Añadir un tweak
@@ -147,10 +155,11 @@ reboot_required = false
 [[registry]]
 path = 'HKCU\Control Panel\Desktop'
 name = "MenuShowDelay"        # "" es el valor predeterminado de la clave
-value = { string = "0" }      # dword | qword | string | expand_string
+value = { string = "0" }      # dword | qword | string | expand_string | binary = [..]
 revert = { string = "400" }   # valor de Windows si no hay copia de seguridad
 # on_revert = "delete-key"    # o borrar la clave entera al revertir
 # on_revert = "delete-value"  # o borrar el valor (Windows lo lee como su valor por defecto)
+# Un * en la ruta cubre cada subclave, como un adaptador de red: ...\Tcpip\Parameters\Interfaces\*
 ```
 
 También puede cambiar servicios, activar un plan de energía, quitar apps, ejecutar un programa del sistema o una acción especial:
@@ -173,7 +182,10 @@ revert = ["powercfg", "/hibernate", "on"]
 # Si ya se cumple, no se ejecuta y revertir no lo deshace:
 check = { path = 'HKLM\SYSTEM\CurrentControlSet\Control\Power', name = "HibernateEnabled", value = { dword = 0 } }
 
-action = "remove-edge"   # remove-edge | remove-onedrive | pwsh-default
+# Tareas programadas que se desactivan; revertir enciende solo las que estaban encendidas
+tasks = [{ path = '\Microsoft\Windows\Autochk\Proxy' }]
+
+action = "remove-edge"   # remove-edge | remove-onedrive | pwsh-default | nvidia-max-performance | nvidia-low-latency
 ```
 
 `cargo test` comprueba que cada definición se lee bien y que todo cambio tiene forma de revertirse.
@@ -205,11 +217,13 @@ Para publicar una versión basta con subir una etiqueta `vX.Y.Z`: el workflow `r
 - [x] Servicios, plan de energía, DNS y limpieza
 - [x] Apps de la Store, Edge, OneDrive y el resto de tweaks de Sparkle
 - [x] Punto de restauración, página Sistema y releases automáticas
-- [ ] Página de programas de inicio de Windows
-- [ ] Perfiles de un clic ("Juegos", "Privacidad", "Mínimo"), exportables
-- [ ] "Revertir todo"
-- [ ] Instalador de apps con winget
-- [ ] Más tweaks: anuncios del menú Inicio, tareas de telemetría, drivers de Windows Update, latencia para juegos
+- [x] Página de programas de inicio de Windows
+- [x] Perfiles de un clic ("Juegos", "Privacidad", "Mínimo"), exportables
+- [x] "Revertir todo"
+- [x] Instalador de programas con winget
+- [x] Más tweaks: anuncios del menú Inicio, tareas de telemetría, drivers de Windows Update, latencia para juegos, NVIDIA
+- [ ] Ejecutable firmado
+- [ ] Actualizaciones automáticas
 
 ## 💖 Créditos
 
