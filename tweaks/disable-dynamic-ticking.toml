@@ -1,0 +1,13 @@
+id = "disable-dynamic-ticking"
+title = "Desactivar el dynamic ticking"
+description = "Hace que el temporizador del sistema no se pause en reposo. Puede dar latencias más estables en juegos, a cambio de más consumo. En portátiles gasta batería."
+category = ["Performance", "Gaming"]
+risk = "danger"
+reboot_required = true
+credit = "Sparkle (tweaks/disable-dynamic-ticking)"
+
+# Revert deletes the option instead of setting "no", so the boot entry ends up
+# exactly as Windows created it.
+[[run]]
+apply = ["bcdedit", "/set", "disabledynamictick", "yes"]
+revert = ["bcdedit", "/deletevalue", "disabledynamictick"]

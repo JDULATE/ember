@@ -1,0 +1,8 @@
+id = "disable-gamebar"
+title = "Quitar la Xbox Game Bar"
+description = "Desinstala la Game Bar (Win+G), su grabación en segundo plano y sus avisos al abrir juegos."
+category = ["Gaming", "Apps"]
+risk = "caution"
+credit = "Sparkle (tweaks/disable-gamebar)"
+
+apps = [{ package = "Microsoft.XboxGamingOverlay", store_id = "9NZKPSTSNW4P" }]

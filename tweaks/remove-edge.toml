@@ -1,0 +1,8 @@
+id = "remove-edge"
+title = "Desinstalar Microsoft Edge"
+description = "Desinstala el navegador Edge con su propio desinstalador. Tus favoritos y contraseñas se quedan en el disco. WebView2, que usan muchas apps, no se toca. Revertir lo reinstala con winget."
+category = ["Apps"]
+risk = "danger"
+credit = "Sparkle (tweaks/remove-edge)"
+
+action = "remove-edge"

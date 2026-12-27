@@ -1,0 +1,11 @@
+id = "disable-rdp-warnings"
+title = "Quitar los avisos de Escritorio remoto"
+description = "No vuelve a preguntar si confías en el equipo remoto al redirigir unidades o dispositivos en Escritorio remoto. Solo conviene si te conectas a equipos que conoces."
+category = ["Network"]
+risk = "caution"
+credit = "Sparkle (tweaks/disable-rdp-warnings)"
+
+[[registry]]
+path = 'HKLM\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services\Client'
+name = "RedirectionWarningDialogVersion"
+value = { dword = 1 }

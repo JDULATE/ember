@@ -3,15 +3,19 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::Error;
-use crate::backup::{Backup, BackupEntry, BackupStore, PowerBackup, ServiceBackup};
+use crate::actions::Actions;
+use crate::apps::Apps;
+use crate::backup::{ActionBackup, Backup, BackupEntry, BackupStore, PowerBackup, ServiceBackup};
 use crate::model::{OnRevert, PowerPlan, Tweak};
 use crate::power::{self, Power};
 use crate::registry::{RawValue, RegPath, Registry};
+use crate::run::Runner;
 use crate::services::{self, Services};
 
-/// Everything the engine touches: the registry, services and power plans.
-pub trait Platform: Registry + Services + Power {}
-impl<T: Registry + Services + Power> Platform for T {}
+/// Everything the engine touches: the registry, services, power plans, Store
+/// apps, system programs and the special actions.
+pub trait Platform: Registry + Services + Power + Apps + Runner + Actions {}
+impl<T: Registry + Services + Power + Apps + Runner + Actions> Platform for T {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
@@ -130,7 +134,32 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
             total += 1;
             matching += usize::from(self.is_ultimate(&self.sys.active_scheme()?)?);
         }
+        if !tweak.apps.is_empty() {
+            // Installed apps are still to remove. Apps Ember removed count as done;
+            // others that are not here count neither way, like missing services.
+            let installed = self.sys.installed_apps()?;
+            let removed = self.store.load(&tweak.id)?.map(|b| b.apps).unwrap_or_default();
+            for op in &tweak.apps {
+                if !services::expand(&op.package, &installed).is_empty() {
+                    total += 1;
+                } else if !services::expand(&op.package, &removed).is_empty() {
+                    total += 1;
+                    matching += 1;
+                }
+            }
+        }
+        if !tweak.run.is_empty() {
+            // Program results cannot be read back; Ember's own record says it ran.
+            total += 1;
+            matching += usize::from(self.store.load(&tweak.id)?.is_some_and(|b| b.ran));
+        }
+        if let Some(a) = tweak.action {
+            total += 1;
+            matching += usize::from(self.sys.action_applied(a)?);
+        }
         Ok(match matching {
+            // Nothing left to change, such as apps that are already gone.
+            _ if total == 0 => Status::Applied,
             0 => Status::NotApplied,
             m if m == total => Status::Applied,
             m => Status::Partial { matching: m, total },
@@ -179,12 +208,28 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
             }),
             None => None,
         };
+        let mut apps = Vec::new();
+        if !tweak.apps.is_empty() {
+            let installed = self.sys.installed_apps()?;
+            for op in &tweak.apps {
+                apps.extend(
+                    services::expand(&op.package, &installed)
+                        .into_iter()
+                        .map(str::to_string),
+                );
+            }
+            apps.sort();
+            apps.dedup();
+        }
         Ok(Backup {
             tweak_id: tweak.id.clone(),
             created_at: now(),
             entries,
             services: svcs,
             power,
+            apps,
+            ran: false,
+            action: None,
         })
     }
 
@@ -247,12 +292,84 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
             self.sys.set_active_scheme(&guid)?;
         }
 
+        if !tweak.apps.is_empty() {
+            let installed = self.sys.installed_apps()?;
+            for op in &tweak.apps {
+                for name in services::expand(&op.package, &installed) {
+                    if let Err(e) = self.sys.remove_app(name) {
+                        warnings.push(e.to_string());
+                    }
+                }
+            }
+        }
+
+        if !tweak.run.is_empty() {
+            if !backup.ran {
+                // Recorded first, so a run that fails halfway can still be undone.
+                backup.ran = true;
+                self.store.save(&backup)?;
+            }
+            for op in &tweak.run {
+                self.sys.run(&op.apply)?;
+            }
+        }
+
+        if let Some(a) = tweak.action
+            && !self.sys.action_applied(a)?
+        {
+            let state = self.sys.apply_action(a)?;
+            backup.action = Some(ActionBackup { state });
+            self.store.save(&backup)?;
+        }
+
         Ok(Outcome {
             restart_explorer: tweak.restart_explorer,
             reboot_required: tweak.reboot_required,
             from_backup: false,
             warnings,
         })
+    }
+
+    /// Reinstalls the apps a backup says were there, through their Store ids.
+    fn reinstall(
+        &mut self,
+        tweak: &Tweak,
+        names: &[String],
+        warnings: &mut Vec<String>,
+    ) -> Result<(), Error> {
+        if names.is_empty() {
+            return Ok(());
+        }
+        let installed = self.sys.installed_apps()?;
+        let mut done = Vec::new();
+        for name in names {
+            if installed.iter().any(|i| i.eq_ignore_ascii_case(name)) {
+                continue;
+            }
+            let op = tweak
+                .apps
+                .iter()
+                .find(|op| !services::expand(&op.package, std::slice::from_ref(name)).is_empty());
+            match op.and_then(|op| op.store_id.as_deref()) {
+                Some(id) if done.contains(&id) => {}
+                Some(id) => {
+                    done.push(id);
+                    if let Err(e) = self.sys.reinstall_app(id) {
+                        warnings.push(e.to_string());
+                    }
+                }
+                None => warnings.push(format!("{name}: reinstálala desde Microsoft Store")),
+            }
+        }
+        Ok(())
+    }
+
+    fn undo_runs(&mut self, tweak: &Tweak, warnings: &mut Vec<String>) {
+        for op in tweak.run.iter().rev() {
+            if let Err(e) = self.sys.run(&op.revert) {
+                warnings.push(e.to_string());
+            }
+        }
     }
 
     fn restore_registry(&mut self, entries: &[BackupEntry]) -> Result<(), Error> {
@@ -271,7 +388,7 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
         Ok(())
     }
 
-    fn restore(&mut self, b: &Backup, warnings: &mut Vec<String>) -> Result<(), Error> {
+    fn restore(&mut self, tweak: &Tweak, b: &Backup, warnings: &mut Vec<String>) -> Result<(), Error> {
         self.restore_registry(&b.entries)?;
         for s in &b.services {
             if self.sys.start_type(&s.name)? == Some(s.previous) {
@@ -287,6 +404,13 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
                 self.sys.delete_scheme(created)?;
             }
         }
+        if b.ran {
+            self.undo_runs(tweak, warnings);
+        }
+        self.reinstall(tweak, &b.apps, warnings)?;
+        if let (Some(a), Some(ab)) = (tweak.action, &b.action) {
+            self.sys.revert_action(a, ab.state.as_deref())?;
+        }
         Ok(())
     }
 
@@ -296,7 +420,7 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
         let mut warnings = Vec::new();
         let from_backup = match self.store.load(&tweak.id)? {
             Some(b) => {
-                self.restore(&b, &mut warnings)?;
+                self.restore(tweak, &b, &mut warnings)?;
                 self.store.remove(&tweak.id)?;
                 true
             }
@@ -304,6 +428,7 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
                 for op in &tweak.registry {
                     match (op.on_revert, &op.revert) {
                         (OnRevert::DeleteKey, _) => self.sys.delete_key(&op.path)?,
+                        (OnRevert::DeleteValue, _) => self.sys.delete_value(&op.path, &op.name)?,
                         (OnRevert::Value, Some(v)) => self.sys.set(&op.path, &op.name, &RawValue::from(v))?,
                         (OnRevert::Value, None) => self.sys.delete_value(&op.path, &op.name)?,
                     }
@@ -324,6 +449,19 @@ impl<P: Platform, S: BackupStore> Engine<P, S> {
                 }
                 if tweak.power_plan.is_some() {
                     self.sys.set_active_scheme(power::BALANCED)?;
+                }
+                self.undo_runs(tweak, &mut warnings);
+                if !tweak.apps.is_empty() {
+                    // Without a record of what was installed, reinstalling every
+                    // app in the list could add ones this PC never had.
+                    warnings.push(
+                        "sin copia de seguridad no se reinstalan apps; búscalas en Microsoft Store".into(),
+                    );
+                }
+                if let Some(a) = tweak.action
+                    && self.sys.action_applied(a)?
+                {
+                    self.sys.revert_action(a, None)?;
                 }
                 false
             }
@@ -559,6 +697,36 @@ mod tests {
         }
     }
 
+    impl Apps for Flaky {
+        fn installed_apps(&self) -> Result<Vec<String>, Error> {
+            self.inner.installed_apps()
+        }
+        fn remove_app(&mut self, n: &str) -> Result<(), Error> {
+            self.inner.remove_app(n)
+        }
+        fn reinstall_app(&mut self, id: &str) -> Result<(), Error> {
+            self.inner.reinstall_app(id)
+        }
+    }
+
+    impl Runner for Flaky {
+        fn run(&mut self, cmd: &[String]) -> Result<(), Error> {
+            self.inner.run(cmd)
+        }
+    }
+
+    impl Actions for Flaky {
+        fn action_applied(&self, a: crate::model::Action) -> Result<bool, Error> {
+            self.inner.action_applied(a)
+        }
+        fn apply_action(&mut self, a: crate::model::Action) -> Result<Option<String>, Error> {
+            self.inner.apply_action(a)
+        }
+        fn revert_action(&mut self, a: crate::model::Action, s: Option<&str>) -> Result<(), Error> {
+            self.inner.revert_action(a, s)
+        }
+    }
+
     #[test]
     fn failed_apply_rolls_back_earlier_writes() {
         let inner = MemSystem::new().with(
@@ -725,5 +893,121 @@ mod tests {
         e.revert(&t).unwrap();
         assert!(e.sys.power_schemes.iter().any(|g| g == power::ULTIMATE));
         assert_eq!(e.sys.active_scheme, "9935e61f-1661-40c5-ae2f-8495027d5d5d");
+    }
+
+    const APPS: &str = r#"
+        id = "bing"
+        title = "t"
+        description = "d"
+        category = ["Debloat"]
+        risk = "caution"
+        apps = [
+            { package = "Microsoft.BingNews", store_id = "9WZDNCRFHVFW" },
+            { package = "Microsoft.BingWeather", store_id = "9WZDNCRFJ3Q2" },
+            { package = "Microsoft.BingSports" },
+            { package = "Microsoft.BingFinance", store_id = "X" },
+        ]
+    "#;
+
+    fn apps_pc() -> MemSystem {
+        let mut sys = MemSystem::new();
+        for a in [
+            "Microsoft.BingNews",
+            "Microsoft.BingWeather",
+            "Microsoft.BingSports",
+            "Keep.Me",
+        ] {
+            sys.apps.insert(a.into());
+        }
+        sys
+    }
+
+    #[test]
+    fn apps_are_removed_and_only_those_installed_come_back() {
+        let mut e = Engine::new(apps_pc(), MemStore::default());
+        let t = tweak(APPS);
+        // BingFinance is not installed and does not count.
+        assert_eq!(e.status(&t).unwrap(), Status::NotApplied);
+        let out = e.apply(&t).unwrap();
+        assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+        assert_eq!(e.sys.apps.iter().collect::<Vec<_>>(), ["Keep.Me"]);
+        assert_eq!(e.status(&t).unwrap(), Status::Applied);
+
+        let out = e.revert(&t).unwrap();
+        // BingFinance was never here, so it is not installed on revert.
+        assert_eq!(e.sys.reinstalled, ["9WZDNCRFHVFW", "9WZDNCRFJ3Q2"]);
+        assert_eq!(out.warnings.len(), 1);
+        assert!(out.warnings[0].contains("Microsoft.BingSports"));
+    }
+
+    #[test]
+    fn a_failed_app_removal_is_a_warning() {
+        let mut sys = apps_pc();
+        sys.failing_programs.insert("Microsoft.BingWeather".into());
+        let mut e = Engine::new(sys, MemStore::default());
+        let t = tweak(APPS);
+        let out = e.apply(&t).unwrap();
+        assert_eq!(out.warnings.len(), 1);
+        assert_eq!(
+            e.status(&t).unwrap(),
+            Status::Partial {
+                matching: 2,
+                total: 3
+            }
+        );
+    }
+
+    const RUN: &str = r#"
+        id = "tick"
+        title = "t"
+        description = "d"
+        category = ["Performance"]
+        risk = "danger"
+        [[run]]
+        apply = ["bcdedit", "/set", "disabledynamictick", "yes"]
+        revert = ["bcdedit", "/deletevalue", "disabledynamictick"]
+    "#;
+
+    #[test]
+    fn run_ops_are_tracked_by_the_backup_and_undone() {
+        let mut e = Engine::new(MemSystem::new(), MemStore::default());
+        let t = tweak(RUN);
+        assert_eq!(e.status(&t).unwrap(), Status::NotApplied);
+        e.apply(&t).unwrap();
+        assert_eq!(e.status(&t).unwrap(), Status::Applied);
+        e.revert(&t).unwrap();
+        assert_eq!(e.sys.ran, [t.run[0].apply.clone(), t.run[0].revert.clone()]);
+        assert_eq!(e.status(&t).unwrap(), Status::NotApplied);
+    }
+
+    #[test]
+    fn a_failed_run_keeps_the_backup_so_it_can_be_reverted() {
+        let mut sys = MemSystem::new();
+        sys.failing_programs.insert("bcdedit".into());
+        let mut e = Engine::new(sys, MemStore::default());
+        let t = tweak(RUN);
+        assert!(e.apply(&t).is_err());
+        assert!(e.has_backup(&t).unwrap());
+    }
+
+    #[test]
+    fn actions_apply_once_and_revert_with_their_state() {
+        let t = tweak(
+            r#"
+            id = "pwsh"
+            title = "t"
+            description = "d"
+            category = ["General"]
+            risk = "safe"
+            action = "pwsh-default"
+        "#,
+        );
+        let mut e = Engine::new(MemSystem::new(), MemStore::default());
+        e.apply(&t).unwrap();
+        assert_eq!(e.status(&t).unwrap(), Status::Applied);
+        let b = e.store.load("pwsh").unwrap().unwrap();
+        assert_eq!(b.action.unwrap().state.as_deref(), Some("previous"));
+        e.revert(&t).unwrap();
+        assert_eq!(e.status(&t).unwrap(), Status::NotApplied);
     }
 }

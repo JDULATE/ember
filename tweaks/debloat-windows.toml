@@ -1,0 +1,65 @@
+id = "debloat-windows"
+title = "Quitar apps preinstaladas"
+description = "Desinstala las apps que vienen con Windows y casi nadie usa (Noticias, Clipchamp, Solitario, To Do, Feedback Hub…) y las de terceros que instala el fabricante (Netflix, Spotify, TikTok, Candy Crush…). No toca la Calculadora, Fotos, Paint, el Bloc de notas ni la Store."
+category = ["Apps", "Performance"]
+risk = "caution"
+credit = "Raphire's Win11Debloat, vía Sparkle (tweaks/debloat-windows)"
+
+# Sparkle's recommended list, without Microsoft Teams (the same package is the
+# work client) and Phone Link, which people do use. Store ids are only given
+# where `winget show --source msstore` confirmed them; the rest are reported on
+# revert so they can be reinstalled by hand.
+apps = [
+    { package = "Microsoft.3DBuilder" },
+    { package = "Microsoft.549981C3F5F10" },
+    { package = "Microsoft.BingFinance" },
+    { package = "Microsoft.BingFoodAndDrink" },
+    { package = "Microsoft.BingHealthAndFitness" },
+    { package = "Microsoft.BingNews", store_id = "9WZDNCRFHVFW" },
+    { package = "Microsoft.BingSports" },
+    { package = "Microsoft.BingTranslator" },
+    { package = "Microsoft.BingTravel" },
+    { package = "Microsoft.BingWeather", store_id = "9WZDNCRFJ3Q2" },
+    { package = "Microsoft.Windows.DevHome" },
+    { package = "Microsoft.Copilot", store_id = "9NHT9RB2F4HD" },
+    { package = "Microsoft.Getstarted" },
+    { package = "Microsoft.Messaging" },
+    { package = "Microsoft.Microsoft3DViewer" },
+    { package = "Microsoft.MicrosoftJournal", store_id = "9N318R854RHH" },
+    { package = "Microsoft.MicrosoftOfficeHub", store_id = "9WZDNCRD29V9" },
+    { package = "Microsoft.MicrosoftPowerBIForWindows" },
+    { package = "Microsoft.PowerAutomateDesktop", store_id = "9NFTCH6J7FHV" },
+    { package = "Microsoft.MicrosoftSolitaireCollection" },
+    { package = "Microsoft.MixedReality.Portal" },
+    { package = "Microsoft.News" },
+    { package = "Microsoft.Office.OneNote" },
+    { package = "Microsoft.Office.Sway" },
+    { package = "Microsoft.OneConnect" },
+    { package = "Microsoft.Print3D" },
+    { package = "Microsoft.SkypeApp" },
+    { package = "Microsoft.Todos", store_id = "9NBLGGH5R558" },
+    { package = "Microsoft.WindowsFeedbackHub", store_id = "9NBLGGH4R32N" },
+    { package = "Microsoft.WindowsMaps" },
+    { package = "Microsoft.WindowsSoundRecorder", store_id = "9WZDNCRFHWKN" },
+    { package = "Microsoft.XboxApp" },
+    { package = "Microsoft.ZuneVideo" },
+    { package = "MicrosoftCorporationII.MicrosoftFamily" },
+    { package = "Clipchamp.Clipchamp", store_id = "9P1J8S7CCWWT" },
+    { package = "Amazon.com.Amazon" },
+    { package = "AmazonVideo.PrimeVideo", store_id = "9P6RC76MSMMJ" },
+    { package = "Disney.*", store_id = "9NXQXXLFST89" },
+    { package = "*Duolingo-LearnLanguagesforFree" },
+    { package = "Facebook.Facebook", store_id = "9WZDNCRFJ2WL" },
+    { package = "*FarmVille2CountryEscape" },
+    { package = "Facebook.Instagram*", store_id = "9NBLGGH5L9XT" },
+    { package = "*.Netflix", store_id = "9WZDNCRFJ3TJ" },
+    { package = "PandoraMediaInc.*" },
+    { package = "SpotifyAB.SpotifyMusic", store_id = "9NCBCSZSJRSB" },
+    { package = "*.Twitter" },
+    { package = "*.Plex" },
+    { package = "BytedancePte.Ltd.TikTok", store_id = "9NH2GPH4JZS4" },
+    { package = "TuneIn.TuneInRadio" },
+    { package = "king.com.BubbleWitch3Saga" },
+    { package = "king.com.CandyCrushSaga" },
+    { package = "king.com.CandyCrushSodaSaga" },
+]

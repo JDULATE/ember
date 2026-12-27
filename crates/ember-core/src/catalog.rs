@@ -32,6 +32,19 @@ pub fn parse(file_stem: &str, src: &str) -> Result<Tweak, Error> {
     if t.category.is_empty() {
         return Err(bad("no category".into()));
     }
+    for op in &t.run {
+        for cmd in [&op.apply, &op.revert] {
+            let Some(program) = cmd.first() else {
+                return Err(bad("empty run command".into()));
+            };
+            if !crate::run::ALLOWED
+                .iter()
+                .any(|a| a.eq_ignore_ascii_case(program))
+            {
+                return Err(bad(format!("{program}: not an allowed program")));
+            }
+        }
+    }
     Ok(t)
 }
 
@@ -68,7 +81,7 @@ mod tests {
         for t in builtin().unwrap() {
             for op in &t.registry {
                 let policy = op.path.subkey.to_ascii_lowercase().contains("\\policies\\");
-                let ok = op.revert.is_some() || op.on_revert == crate::model::OnRevert::DeleteKey || policy;
+                let ok = op.revert.is_some() || op.on_revert != crate::model::OnRevert::Value || policy;
                 assert!(ok, "{}: {}\\{} has no revert value", t.id, op.path, op.name);
             }
         }

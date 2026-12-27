@@ -23,6 +23,7 @@ const CATEGORIES: &[(&str, &str)] = &[
     ("Network", "Red"),
     ("GPU", "GPU"),
     ("AI", "IA"),
+    ("Apps", "Apps"),
 ];
 
 fn spanish(cat: &str) -> &str {

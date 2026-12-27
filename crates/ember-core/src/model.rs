@@ -37,6 +37,9 @@ pub enum OnRevert {
     Value,
     /// Delete the whole key named by `path`, with everything under it.
     DeleteKey,
+    /// Delete the value: Windows reads a missing value as its default. Same as
+    /// `Value` without `revert`, but written out so it is a deliberate choice.
+    DeleteValue,
 }
 
 /// One registry value a tweak sets.
@@ -78,6 +81,41 @@ pub enum PowerPlan {
     Ultimate,
 }
 
+/// A Store (Appx) app a tweak removes.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct AppOp {
+    /// Package name, such as `Microsoft.BingNews`; a trailing `*` matches by prefix.
+    pub package: String,
+    /// Microsoft Store id used to reinstall the app on revert, through winget.
+    #[serde(default)]
+    pub store_id: Option<String>,
+}
+
+/// A system program a tweak runs, for settings with no API of their own
+/// (boot options, TCP settings, hibernation). Only programs from System32
+/// and winget can be named.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunOp {
+    /// Program and arguments, for example `["bcdedit", "/set", "disabledynamictick", "yes"]`.
+    pub apply: Vec<String>,
+    /// What undoes it.
+    pub revert: Vec<String>,
+}
+
+/// Changes that need code of their own rather than a list of values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Action {
+    /// Uninstall Microsoft Edge, keeping the browser profile. Reinstalled with winget.
+    RemoveEdge,
+    /// Uninstall OneDrive, leaving files in the OneDrive folder where they are.
+    RemoveOnedrive,
+    /// Make PowerShell 7 the default profile in Windows Terminal.
+    PwshDefault,
+}
+
 /// A tweak, loaded from one TOML file.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -104,17 +142,33 @@ pub struct Tweak {
     pub services: Vec<ServiceOp>,
     #[serde(default)]
     pub power_plan: Option<PowerPlan>,
+    #[serde(default)]
+    pub apps: Vec<AppOp>,
+    #[serde(default)]
+    pub run: Vec<RunOp>,
+    #[serde(default)]
+    pub action: Option<Action>,
 }
 
 impl Tweak {
-    /// True when any operation writes outside the current user's hive or
-    /// changes services, which only administrators may do.
+    /// True when any operation writes outside the current user's hive, changes
+    /// services, removes apps for every user or runs system programs, which only
+    /// administrators may do.
     pub fn needs_admin(&self) -> bool {
-        !self.services.is_empty() || self.registry.iter().any(|op| op.path.hive.needs_admin())
+        !self.services.is_empty()
+            || !self.apps.is_empty()
+            || !self.run.is_empty()
+            || matches!(self.action, Some(Action::RemoveEdge | Action::RemoveOnedrive))
+            || self.registry.iter().any(|op| op.path.hive.needs_admin())
     }
 
     /// True when the tweak does nothing at all.
     pub fn is_empty(&self) -> bool {
-        self.registry.is_empty() && self.services.is_empty() && self.power_plan.is_none()
+        self.registry.is_empty()
+            && self.services.is_empty()
+            && self.power_plan.is_none()
+            && self.apps.is_empty()
+            && self.run.is_empty()
+            && self.action.is_none()
     }
 }

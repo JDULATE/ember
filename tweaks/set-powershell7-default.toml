@@ -1,0 +1,8 @@
+id = "set-powershell7-default"
+title = "PowerShell 7 por defecto en Terminal"
+description = "Instala PowerShell 7 si falta y lo pone como perfil por defecto de Windows Terminal. Solo cambia esa línea de la configuración; revertir pone el perfil que tenías."
+category = ["General"]
+risk = "safe"
+credit = "Sparkle (tweaks/set-powershell7-default)"
+
+action = "pwsh-default"

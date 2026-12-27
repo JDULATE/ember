@@ -18,8 +18,9 @@ mod win {
     use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
     use windows::Win32::System::Threading::{
         CREATE_UNICODE_ENVIRONMENT, CreateProcessWithTokenW, GetCurrentProcess, GetCurrentProcessId,
-        LOGON_WITH_PROFILE, OpenProcess, OpenProcessToken, PROCESS_INFORMATION,
-        PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, STARTUPINFOW, TerminateProcess,
+        GetExitCodeProcess, INFINITE, LOGON_WITH_PROFILE, OpenProcess, OpenProcessToken,
+        PROCESS_CREATION_FLAGS, PROCESS_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+        STARTUPINFOW, TerminateProcess, WaitForSingleObject,
     };
     use windows::core::{HSTRING, PCWSTR};
 
@@ -145,41 +146,106 @@ mod win {
         format!(r"{windir}\explorer.exe")
     }
 
+    /// Quotes one argument the way CommandLineToArgvW reads it back.
+    fn quote(arg: &str) -> String {
+        if !arg.is_empty() && !arg.contains([' ', '\t', '"']) {
+            return arg.to_string();
+        }
+        let mut out = String::from('"');
+        let mut slashes = 0;
+        for c in arg.chars() {
+            match c {
+                '\\' => slashes += 1,
+                '"' => {
+                    out.extend(std::iter::repeat_n('\\', slashes * 2 + 1));
+                    out.push('"');
+                    slashes = 0;
+                    continue;
+                }
+                _ => {}
+            }
+            if c != '\\' {
+                out.extend(std::iter::repeat_n('\\', slashes));
+                slashes = 0;
+                out.push(c);
+            }
+        }
+        out.extend(std::iter::repeat_n('\\', slashes * 2));
+        out.push('"');
+        out
+    }
+
+    /// Starts a program with the signed-in user's normal token. Used from an
+    /// elevated Ember for programs that must not run as administrator.
+    fn spawn_unelevated(program: &str, args: &[String], flags: u32) -> Result<PROCESS_INFORMATION, String> {
+        let token = unelevated_user_token().ok_or("no se encontró la sesión del usuario")?;
+        let mut line: Vec<u16> = std::iter::once(quote(program))
+            .chain(args.iter().map(|a| quote(a)))
+            .collect::<Vec<_>>()
+            .join(" ")
+            .encode_utf16()
+            .chain([0])
+            .collect();
+        let si = STARTUPINFOW {
+            cb: size_of::<STARTUPINFOW>() as u32,
+            ..Default::default()
+        };
+        let mut pi = PROCESS_INFORMATION::default();
+        unsafe {
+            CreateProcessWithTokenW(
+                token.0,
+                LOGON_WITH_PROFILE,
+                &HSTRING::from(program),
+                Some(windows::core::PWSTR(line.as_mut_ptr())),
+                CREATE_UNICODE_ENVIRONMENT | PROCESS_CREATION_FLAGS(flags),
+                None,
+                PCWSTR::null(),
+                &si,
+                &mut pi,
+            )
+        }
+        .map_err(|e| e.message())?;
+        Ok(pi)
+    }
+
+    /// Runs a program as the normal signed-in user and waits for it, returning
+    /// its exit code. Without elevation it simply runs it.
+    pub fn run_as_user(program: &str, args: &[String]) -> Result<u32, String> {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        if !is_elevated() {
+            return Command::new(program)
+                .args(args)
+                .creation_flags(CREATE_NO_WINDOW)
+                .status()
+                .map(|s| s.code().unwrap_or(1) as u32)
+                .map_err(|e| e.to_string());
+        }
+        let pi = spawn_unelevated(program, args, CREATE_NO_WINDOW)?;
+        let thread = Owned(pi.hThread);
+        let proc = Owned(pi.hProcess);
+        drop(thread);
+        let mut code = 1u32;
+        unsafe {
+            WaitForSingleObject(proc.0, INFINITE);
+            let _ = GetExitCodeProcess(proc.0, &mut code);
+        }
+        Ok(code)
+    }
+
     /// Starts Explorer as the normal user. From an elevated Ember, a plain
     /// spawn would give an elevated shell, and everything opened from it would
     /// run as administrator.
     fn start_explorer() -> bool {
         let path = explorer_path();
         if is_elevated() {
-            let Some(token) = unelevated_user_token() else {
-                return false;
-            };
-            let si = STARTUPINFOW {
-                cb: size_of::<STARTUPINFOW>() as u32,
-                ..Default::default()
-            };
-            let mut pi = PROCESS_INFORMATION::default();
-            let ok = unsafe {
-                CreateProcessWithTokenW(
-                    token.0,
-                    LOGON_WITH_PROFILE,
-                    &HSTRING::from(path.as_str()),
-                    None,
-                    CREATE_UNICODE_ENVIRONMENT,
-                    None,
-                    PCWSTR::null(),
-                    &si,
-                    &mut pi,
-                )
-            }
-            .is_ok();
-            if ok {
-                unsafe {
-                    let _ = CloseHandle(pi.hThread);
-                    let _ = CloseHandle(pi.hProcess);
+            return match spawn_unelevated(&path, &[], 0) {
+                Ok(pi) => {
+                    drop(Owned(pi.hThread));
+                    drop(Owned(pi.hProcess));
+                    true
                 }
-            }
-            return ok;
+                Err(_) => false,
+            };
         }
         const DETACHED_PROCESS: u32 = 0x0000_0008;
         Command::new(path)
@@ -227,7 +293,7 @@ mod win {
 }
 
 #[cfg(windows)]
-pub use win::{is_elevated, restart_explorer};
+pub use win::{is_elevated, restart_explorer, run_as_user};
 
 #[cfg(not(windows))]
 pub fn is_elevated() -> bool {
@@ -237,4 +303,13 @@ pub fn is_elevated() -> bool {
 #[cfg(not(windows))]
 pub fn restart_explorer() -> bool {
     true
+}
+
+#[cfg(not(windows))]
+pub fn run_as_user(program: &str, args: &[String]) -> Result<u32, String> {
+    std::process::Command::new(program)
+        .args(args)
+        .status()
+        .map(|s| s.code().unwrap_or(1) as u32)
+        .map_err(|e| e.to_string())
 }

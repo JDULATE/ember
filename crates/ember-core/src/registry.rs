@@ -200,6 +200,16 @@ pub struct MemSystem {
     /// Power plan GUIDs, and the active one.
     pub power_schemes: Vec<String>,
     pub active_scheme: String,
+    /// Installed Store apps by package name.
+    pub apps: std::collections::BTreeSet<String>,
+    /// Apps reinstalled through winget, by Store id.
+    pub reinstalled: Vec<String>,
+    /// Programs run, with their arguments.
+    pub ran: Vec<Vec<String>>,
+    /// Programs that fail when run.
+    pub failing_programs: std::collections::BTreeSet<String>,
+    /// Actions currently in effect.
+    pub actions: Vec<crate::model::Action>,
 }
 
 impl MemSystem {

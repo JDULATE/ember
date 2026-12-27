@@ -1,0 +1,155 @@
+id = "disable-telemetry"
+title = "Desactivar la telemetría"
+description = "Corta la telemetría de Windows, el informe de errores, la publicidad personalizada y las sugerencias del menú Inicio. Desactiva los servicios DiagTrack y de informe de errores."
+category = ["Privacy"]
+risk = "safe"
+recommended = true
+reboot_required = true
+credit = "Sparkle (tweaks/disable-telemetry)"
+
+# Sparkle also sets SvcHostSplitThresholdInKB, but passes it a broken string
+# ("[int]…"), and calls Set-MpPreference for sample submission; the Defender
+# policy value below does the same without PowerShell.
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo'
+name = "Enabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Privacy'
+name = "TailoredExperiencesWithDiagnosticDataEnabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy'
+name = "HasAccepted"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Input\TIPC'
+name = "Enabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\InputPersonalization'
+name = "RestrictImplicitInkCollection"
+value = { dword = 1 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\InputPersonalization'
+name = "RestrictImplicitTextCollection"
+value = { dword = 1 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\InputPersonalization\TrainedDataStore'
+name = "HarvestContacts"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Personalization\Settings'
+name = "AcceptedPrivacyPolicy"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection'
+name = "AllowTelemetry"
+value = { dword = 0 }
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "Start_TrackProgs"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\System'
+name = "PublishUserActivities"
+value = { dword = 0 }
+[[registry]]
+path = 'HKCU\Software\Microsoft\Siuf\Rules'
+name = "NumberOfSIUFInPeriod"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting'
+name = "Disabled"
+value = { dword = 1 }
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting'
+name = "Disabled"
+value = { dword = 1 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting'
+name = "DontSendAdditionalData"
+value = { dword = 1 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting'
+name = "LoggingDisabled"
+value = { dword = 1 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\Consent'
+name = "DefaultConsent"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\Consent'
+name = "DefaultOverrideBehavior"
+value = { dword = 1 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender\Spynet'
+name = "SubmitSamplesConsent"
+value = { dword = 2 }
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "ContentDeliveryAllowed"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SubscribedContentEnabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "OemPreInstalledAppsEnabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "PreInstalledAppsEnabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "PreInstalledAppsEverEnabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SilentInstalledAppsEnabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "SystemPaneSuggestionsEnabled"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+name = "FeatureManagementEnabled"
+value = { dword = 0 }
+
+# Sparkle names "wermgr", which is a program, not a service; WerSvc is the
+# Windows Error Reporting service it meant.
+on_revert = "delete-value"
+[[services]]
+name = "DiagTrack"
+startup = "disabled"
+revert = "automatic"
+[[services]]
+name = "WerSvc"
+startup = "disabled"
+revert = "manual"
