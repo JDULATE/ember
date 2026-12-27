@@ -60,6 +60,14 @@ pub struct Backup {
     pub skipped_runs: Vec<usize>,
     #[serde(default)]
     pub action: Option<ActionBackup>,
+    #[serde(default)]
+    pub tasks: Vec<TaskBackup>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskBackup {
+    pub path: String,
+    pub enabled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -188,6 +196,10 @@ mod tests {
             ran: true,
             skipped_runs: vec![1],
             action: None,
+            tasks: vec![TaskBackup {
+                path: "\\Microsoft\\Windows\\Autochk\\Proxy".into(),
+                enabled: true,
+            }],
         };
         assert_eq!(store.load("t").unwrap(), None);
         store.save(&b).unwrap();

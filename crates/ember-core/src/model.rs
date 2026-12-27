@@ -26,6 +26,8 @@ pub enum RegValue {
     String(String),
     #[serde(rename = "expand_string")]
     ExpandString(String),
+    /// Raw bytes, such as `UserPreferencesMask`.
+    Binary(Vec<u8>),
 }
 
 /// What reverting does to a value when there is no backup to restore from.
@@ -90,6 +92,14 @@ pub struct AppOp {
     /// Microsoft Store id used to reinstall the app on revert, through winget.
     #[serde(default)]
     pub store_id: Option<String>,
+}
+
+/// A scheduled task a tweak turns off; revert turns it back on.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskOp {
+    /// Full path, such as `\Microsoft\Windows\Autochk\Proxy`.
+    pub path: String,
 }
 
 /// A system program a tweak runs, for settings with no API of their own
@@ -161,6 +171,8 @@ pub struct Tweak {
     pub run: Vec<RunOp>,
     #[serde(default)]
     pub action: Option<Action>,
+    #[serde(default)]
+    pub tasks: Vec<TaskOp>,
 }
 
 impl Tweak {
@@ -171,6 +183,7 @@ impl Tweak {
         !self.services.is_empty()
             || !self.apps.is_empty()
             || !self.run.is_empty()
+            || !self.tasks.is_empty()
             || matches!(self.action, Some(Action::RemoveEdge | Action::RemoveOnedrive))
             || self.registry.iter().any(|op| op.path.hive.needs_admin())
     }
@@ -183,5 +196,6 @@ impl Tweak {
             && self.apps.is_empty()
             && self.run.is_empty()
             && self.action.is_none()
+            && self.tasks.is_empty()
     }
 }

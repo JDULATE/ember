@@ -15,6 +15,7 @@ pub mod run;
 pub mod services;
 pub mod sysinfo;
 pub mod system;
+pub mod tasks;
 
 pub use backup::{BackupStore, FileStore};
 pub use engine::{Engine, Outcome, Status};
