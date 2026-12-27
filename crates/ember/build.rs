@@ -16,6 +16,22 @@ fn main() {
         } else {
             ExecutionLevel::AsInvoker
         };
+        // Icon and version info, with the crate version passed in as macros.
+        let v = std::env::var("CARGO_PKG_VERSION").unwrap();
+        let parts: Vec<&str> = v.split(['.', '-']).take(3).collect();
+        let comma = format!("{},{},{},0", parts[0], parts[1], parts[2]);
+        embed_resource::compile(
+            "ember.rc",
+            [
+                format!("EMBER_VERSION=\"{v}\""),
+                format!("EMBER_VERSION_COMMA={comma}"),
+            ],
+        )
+        .manifest_required()
+        .expect("compile ember.rc");
+        println!("cargo:rerun-if-changed=ember.rc");
+        println!("cargo:rerun-if-changed=ui/icon.ico");
+
         embed_manifest(
             new_manifest("Ember")
                 .requested_execution_level(level)
