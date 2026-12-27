@@ -54,6 +54,10 @@ pub struct Backup {
     /// The tweak's programs were run, so revert runs their undo.
     #[serde(default)]
     pub ran: bool,
+    /// Programs not run because the PC already had their change; revert does
+    /// not undo them.
+    #[serde(default)]
+    pub skipped_runs: Vec<usize>,
     #[serde(default)]
     pub action: Option<ActionBackup>,
 }
@@ -182,6 +186,7 @@ mod tests {
             }),
             apps: vec!["Microsoft.BingNews".into()],
             ran: true,
+            skipped_runs: vec![1],
             action: None,
         };
         assert_eq!(store.load("t").unwrap(), None);

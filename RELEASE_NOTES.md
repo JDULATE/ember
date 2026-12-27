@@ -1,3 +1,9 @@
+## Novedades de la 0.1.1
+
+- **Hibernación:** si ya estaba desactivada, revertir el tweak ya no la activa. Los comandos del sistema pueden comprobar en el registro si su cambio ya estaba hecho; en ese caso Ember no los ejecuta y no los deshace al revertir.
+- **Red TCP:** se quita el ajuste de ventana inicial (`icw`), que Windows 11 26H2 rechaza.
+- Verificado con permisos de administrador en un PC real: red, hibernación, dynamic ticking, telemetría, quitar y reinstalar las apps de Bing, y crear un punto de restauración.
+
 Primera versión de Ember: un optimizador y debloater de Windows en Rust, sin Electron ni PowerShell, inspirado en [Sparkle](https://github.com/thedogecraft/sparkle).
 
 ## Descarga

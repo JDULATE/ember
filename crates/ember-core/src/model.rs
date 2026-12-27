@@ -102,6 +102,19 @@ pub struct RunOp {
     pub apply: Vec<String>,
     /// What undoes it.
     pub revert: Vec<String>,
+    /// A registry value that holds this value once the change is in effect.
+    /// With it, Ember skips the program when the PC already has the change and
+    /// then leaves it alone on revert, and status reads the real state.
+    #[serde(default)]
+    pub check: Option<RunCheck>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunCheck {
+    pub path: RegPath,
+    pub name: String,
+    pub value: RegValue,
 }
 
 /// Changes that need code of their own rather than a list of values.
