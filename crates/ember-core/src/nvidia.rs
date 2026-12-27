@@ -26,10 +26,13 @@ use std::sync::Mutex;
 /// settings store (~200 ms), so they are read together once per process.
 const KNOWN: [u32; 2] = [POWER_MODE, LOW_LATENCY];
 
-/// `None` until the first read; then the values, or why NVAPI is unusable.
-static CACHE: Mutex<Option<Result<HashMap<u32, Option<u32>>, String>>> = Mutex::new(None);
+/// Each known setting's value, or why NVAPI cannot be used on this PC.
+type Values = Result<HashMap<u32, Option<u32>>, String>;
 
-fn cached<R>(f: impl FnOnce(&Result<HashMap<u32, Option<u32>>, String>) -> R) -> R {
+/// `None` until the first read.
+static CACHE: Mutex<Option<Values>> = Mutex::new(None);
+
+fn cached<R>(f: impl FnOnce(&Values) -> R) -> R {
     let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     let values = cache.get_or_insert_with(|| {
         imp::with_session(false, |s| {
