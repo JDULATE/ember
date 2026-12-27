@@ -1,0 +1,13 @@
+id = "enable-optimization-for-windowed-games"
+title = "Optimizar juegos en ventana"
+description = "Activa el modelo de presentación moderno de DirectX para juegos en ventana y sin bordes: menos latencia y permite Auto HDR y VRR."
+category = ["Performance", "Gaming"]
+risk = "safe"
+recommended = true
+credit = "Sparkle (tweaks/enable-optimization-for-windowed-games)"
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\DirectX\UserGpuPreferences'
+name = "DirectXUserGlobalSettings"
+value = { string = "SwapEffectUpgradeEnable=1;" }
+on_revert = "delete-value"

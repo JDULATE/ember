@@ -1,0 +1,30 @@
+id = "disable-location-tracking"
+title = "Desactivar la ubicación"
+description = "Niega a las apps el acceso a la ubicación, apaga el sensor de ubicación y desactiva el servicio de geolocalización y la telemetría."
+category = ["Privacy"]
+risk = "safe"
+credit = "Sparkle (tweaks/disable-location-tracking)"
+
+[[registry]]
+path = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection'
+name = "AllowTelemetry"
+value = { dword = 0 }
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location'
+name = "Value"
+value = { string = "Deny" }
+revert = { string = "Allow" }
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Sensor\Overrides\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}'
+name = "SensorPermissionState"
+value = { dword = 0 }
+revert = { dword = 1 }
+
+[[services]]
+name = "DiagTrack"
+startup = "disabled"
+revert = "automatic"
+[[services]]
+name = "lfsvc"
+startup = "disabled"
+revert = "manual"

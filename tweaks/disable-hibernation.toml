@@ -1,0 +1,10 @@
+id = "disable-hibernation"
+title = "Desactivar la hibernación"
+description = "Apaga la hibernación y borra hiberfil.sys, que ocupa varios GB. También desactiva el inicio rápido, que depende de ella."
+category = ["Performance", "General"]
+risk = "caution"
+credit = "Sparkle (tweaks/disable-hibernation)"
+
+[[run]]
+apply = ["powercfg", "/hibernate", "off"]
+revert = ["powercfg", "/hibernate", "on"]

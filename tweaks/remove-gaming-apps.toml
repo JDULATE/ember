@@ -1,0 +1,12 @@
+id = "remove-gaming-apps"
+title = "Quitar las apps de Xbox"
+description = "Desinstala la app Xbox y las superposiciones de juego. No toca Gaming Services, que necesitan los juegos de Game Pass."
+category = ["Gaming", "Apps"]
+risk = "caution"
+credit = "Sparkle (tweaks/remove-gaming-apps)"
+
+apps = [
+    { package = "Microsoft.GamingApp", store_id = "9MV0B5HZVK9Z" },
+    { package = "Microsoft.XboxGameOverlay" },
+    { package = "Microsoft.XboxGamingOverlay", store_id = "9NZKPSTSNW4P" },
+]

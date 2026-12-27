@@ -1,0 +1,14 @@
+id = "disable-copilot"
+title = "Quitar Copilot"
+description = "Desinstala la app de Copilot y lo desactiva por directiva para que no vuelva a aparecer en la barra de tareas."
+category = ["AI", "Apps"]
+risk = "safe"
+restart_explorer = true
+credit = "Sparkle (tweaks/disable-copilot)"
+
+apps = [{ package = "Microsoft.Copilot", store_id = "9NHT9RB2F4HD" }]
+
+[[registry]]
+path = 'HKCU\Software\Policies\Microsoft\Windows\WindowsCopilot'
+name = "TurnOffWindowsCopilot"
+value = { dword = 1 }

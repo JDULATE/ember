@@ -31,10 +31,11 @@ fn run(args: &[String]) -> Result<(), String> {
     let mut engine = ember_core::system_engine();
     match args {
         [cmd] if cmd == "list" => {
+            let width = tweaks.iter().map(|t| t.id.len()).max().unwrap_or(0);
             for t in &tweaks {
                 let st = engine.status(t).map_err(|e| e.to_string())?;
                 println!(
-                    "{:<36} {:<8} {}",
+                    "{:<width$} {:<8} {}",
                     t.id,
                     format!("{:?}", t.risk).to_lowercase(),
                     label(st)

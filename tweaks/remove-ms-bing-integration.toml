@@ -1,0 +1,34 @@
+id = "remove-ms-bing-integration"
+title = "Quitar Bing de Windows"
+description = "Desinstala las apps de Bing (Noticias, El Tiempo, Finanzas…) y quita los resultados web de Bing de la búsqueda de la barra de tareas."
+category = ["Privacy", "Apps"]
+risk = "safe"
+recommended = true
+restart_explorer = true
+credit = "Sparkle (tweaks/remove-ms-bing-integration)"
+
+apps = [
+    { package = "Microsoft.BingNews", store_id = "9WZDNCRFHVFW" },
+    { package = "Microsoft.BingWeather", store_id = "9WZDNCRFJ3Q2" },
+    { package = "Microsoft.BingFinance" },
+    { package = "Microsoft.BingMaps" },
+    { package = "Microsoft.BingSports" },
+    { package = "Microsoft.BingTravel" },
+    { package = "Microsoft.BingFoodAndDrink" },
+    { package = "Microsoft.BingHealthAndFitness" },
+]
+
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Search'
+name = "BingSearchEnabled"
+value = { dword = 0 }
+revert = { dword = 1 }
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Search'
+name = "CortanaConsent"
+value = { dword = 0 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Software\Policies\Microsoft\Windows\Explorer'
+name = "DisableSearchBoxSuggestions"
+value = { dword = 1 }

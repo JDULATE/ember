@@ -1,6 +1,6 @@
 id = "hide-taskview-button"
 title = "Ocultar el botón Vista de tareas"
-description = "Quita el botón Vista de tareas de la barra. La eliminación de Widgets llegará en una fase posterior."
+description = "Quita el botón Vista de tareas de la barra. Para quitar el panel de Widgets usa «Quitar Widgets»."
 category = ["General", "Appearance"]
 risk = "safe"
 restart_explorer = true

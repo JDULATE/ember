@@ -1,0 +1,9 @@
+id = "remove-onedrive"
+title = "Desinstalar OneDrive"
+description = "Desinstala OneDrive. Los archivos de la carpeta OneDrive se quedan donde están. Si Escritorio, Documentos o Imágenes están en OneDrive, primero desactiva su copia de seguridad en OneDrive: Ember no lo desinstala en ese caso. Revertir lo reinstala con winget."
+category = ["Apps"]
+risk = "danger"
+restart_explorer = true
+credit = "Sparkle (tweaks/remove-onedrive)"
+
+action = "remove-onedrive"

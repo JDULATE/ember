@@ -1,0 +1,9 @@
+id = "remove-widgets"
+title = "Quitar Widgets"
+description = "Desinstala el panel de Widgets (noticias y tiempo de la barra de tareas) y el proceso que lo mantiene en memoria."
+category = ["General", "Apps"]
+risk = "safe"
+restart_explorer = true
+credit = "Sparkle (tweaks/hide-taskview-and-widgets)"
+
+apps = [{ package = "MicrosoftWindows.Client.WebExperience", store_id = "9MSSGKG348SP" }]

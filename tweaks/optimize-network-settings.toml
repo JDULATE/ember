@@ -1,0 +1,29 @@
+id = "optimize-network-settings"
+title = "Optimizar la red TCP"
+description = "Ajusta TCP para conexiones domésticas: control de congestión CTCP, RSS, ECN, TCP Fast Open y una ventana inicial mayor. Revertir vuelve a los valores de Windows."
+category = ["Network", "Performance"]
+risk = "safe"
+credit = "Sparkle (tweaks/optimize-network-settings)"
+
+# Sparkle also runs "set heuristics disabled", which current Windows ignores.
+[[run]]
+apply = ["netsh", "int", "tcp", "set", "supplemental", "template=internet", "congestionprovider=ctcp"]
+revert = ["netsh", "int", "tcp", "set", "supplemental", "template=internet", "congestionprovider=default"]
+[[run]]
+apply = ["netsh", "int", "tcp", "set", "global", "rss=enabled"]
+revert = ["netsh", "int", "tcp", "set", "global", "rss=default"]
+[[run]]
+apply = ["netsh", "int", "tcp", "set", "global", "ecncapability=enabled"]
+revert = ["netsh", "int", "tcp", "set", "global", "ecncapability=default"]
+[[run]]
+apply = ["netsh", "int", "tcp", "set", "global", "timestamps=disabled"]
+revert = ["netsh", "int", "tcp", "set", "global", "timestamps=default"]
+[[run]]
+apply = ["netsh", "int", "tcp", "set", "global", "fastopen=enabled"]
+revert = ["netsh", "int", "tcp", "set", "global", "fastopen=default"]
+[[run]]
+apply = ["netsh", "int", "tcp", "set", "global", "fastopenfallback=enabled"]
+revert = ["netsh", "int", "tcp", "set", "global", "fastopenfallback=default"]
+[[run]]
+apply = ["netsh", "int", "tcp", "set", "supplemental", "template=custom", "icw=10"]
+revert = ["netsh", "int", "tcp", "set", "supplemental", "template=custom", "icw=4"]

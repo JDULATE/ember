@@ -1,0 +1,13 @@
+id = "wpbt"
+title = "Bloquear programas del firmware (WPBT)"
+description = "Impide que el firmware de la placa base instale programas del fabricante en Windows en cada arranque (Windows Platform Binary Table)."
+category = ["Privacy", "General"]
+risk = "caution"
+reboot_required = true
+credit = "Chris Titus Tech, vía Sparkle (tweaks/wpbt)"
+
+[[registry]]
+path = 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager'
+name = "DisableWpbtExecution"
+value = { dword = 1 }
+on_revert = "delete-value"
