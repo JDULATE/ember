@@ -22,7 +22,10 @@ fn main() {
         let comma = format!("{},{},{},0", parts[0], parts[1], parts[2]);
         embed_resource::compile(
             "ember.rc",
-            [format!("EMBER_VERSION=\"{v}\""), format!("EMBER_VERSION_COMMA={comma}")],
+            [
+                format!("EMBER_VERSION=\"{v}\""),
+                format!("EMBER_VERSION_COMMA={comma}"),
+            ],
         )
         .manifest_required()
         .expect("compile ember.rc");
