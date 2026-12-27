@@ -1,0 +1,40 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds Ember and publishes a GitHub release
+# with a portable zip and its SHA-256.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace
+      - run: cargo build --release -p ember -p ember-cli
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}"
+          $dir = "ember-$version-windows-x64"
+          New-Item -ItemType Directory $dir | Out-Null
+          Copy-Item target/release/ember.exe, target/release/ember-cli.exe, LICENSE, NOTICE, README.md $dir
+          Compress-Archive -Path $dir -DestinationPath "$dir.zip"
+          (Get-FileHash "$dir.zip" -Algorithm SHA256).Hash.ToLower() + "  $dir.zip" | Out-File -Encoding ascii "$dir.zip.sha256"
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "${{ github.ref_name }}"
+          $dir = "ember-$version-windows-x64"
+          gh release create $version "$dir.zip" "$dir.zip.sha256" --title "Ember $version" --notes-file RELEASE_NOTES.md --verify-tag
