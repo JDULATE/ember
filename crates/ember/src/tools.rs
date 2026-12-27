@@ -365,7 +365,7 @@ pub fn install(ui: &AppWindow) {
             1 if !with(|t| t.scanned_once).unwrap_or(true) => scan(&ui),
             2 => refresh_dns(&ui),
             3 => refresh_sys(&ui),
-            _ => {}
+            other => crate::extra::page_changed(&ui, other),
         }
     });
 

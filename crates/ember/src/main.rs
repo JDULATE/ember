@@ -11,6 +11,7 @@ use slint::{ModelRc, SharedString, VecModel};
 
 slint::include_modules!();
 
+mod extra;
 mod tools;
 
 /// Sidebar entries after "Todos" and "Recomendados", with their Spanish labels.
@@ -39,12 +40,20 @@ struct Entry {
     busy: bool,
 }
 
+/// Work waiting for the user to confirm it in the dialog.
+enum Pending {
+    Tweak(String),
+    /// A profile's name and the ids still to apply.
+    Profile(String, Vec<String>),
+    /// The ids to revert, in order.
+    RevertAll(Vec<String>),
+}
+
 struct State {
     entries: Vec<Entry>,
     /// Sidebar labels and the filter behind each: None = all, Some("") = recommended.
     nav: Vec<(String, Option<String>)>,
-    /// Tweak waiting for the user to confirm it in the dialog.
-    pending: Option<String>,
+    pending: Option<Pending>,
 }
 
 impl State {
@@ -277,7 +286,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Some(t) => {
                     ui.set_confirm_title(format!("¿Aplicar «{}»?", t.title).into());
                     ui.set_confirm_text(t.description.as_str().into());
-                    state.borrow_mut().pending = Some(t.id);
+                    ui.set_confirm_button("Aplicar igualmente".into());
+                    state.borrow_mut().pending = Some(Pending::Tweak(t.id));
                     ui.set_confirm_open(true);
                 }
                 None => run_toggle(&ui, &state, &id),
@@ -292,13 +302,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let Some(ui) = weak.upgrade() else { return };
             ui.set_confirm_open(false);
             let pending = state.borrow_mut().pending.take();
-            if let (true, Some(id)) = (accepted, pending) {
+            let Some(pending) = pending.filter(|_| accepted) else {
+                return;
+            };
+            if let Some(Pending::Tweak(id)) = extra::confirm(&ui, &state, pending) {
                 run_toggle(&ui, &state, &id);
             }
         }
     });
 
     tools::install(&ui);
+    extra::install(&ui, &state);
 
     // Debug builds only: open on a given page, for screenshots and manual checks.
     #[cfg(debug_assertions)]
