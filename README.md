@@ -9,7 +9,9 @@
     <img alt="Rust" src="https://img.shields.io/badge/Rust-2024-orange?logo=rust&logoColor=white">
     <img alt="Slint" src="https://img.shields.io/badge/UI-Slint-2379F4">
     <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
-    <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-0.2.0-ff7a3d">
+    <a href="../../releases/latest"><img alt="Versión" src="https://img.shields.io/github/v/release/JDULATE/ember?label=versi%C3%B3n&color=ff7a3d"></a>
+    <a href="../../actions/workflows/ci.yml"><img alt="CI" src="https://github.com/JDULATE/ember/actions/workflows/ci.yml/badge.svg"></a>
+    <a href="../../releases"><img alt="Descargas" src="https://img.shields.io/github/downloads/JDULATE/ember/total?label=descargas&color=3ecf8e"></a>
     <img alt="Licencia" src="https://img.shields.io/badge/licencia-GPL--3.0-blue">
   </p>
 
@@ -49,6 +51,10 @@
   <img src="docs/limpieza.png" alt="Ember: limpieza" width="45%">
   &nbsp;
   <img src="docs/dns.png" alt="Ember: DNS" width="45%">
+  <br><br>
+  <img src="docs/perfiles.png" alt="Ember: perfiles" width="45%">
+  &nbsp;
+  <img src="docs/instalar.png" alt="Ember: instalar programas" width="45%">
 </div>
 
 ## ⚡ Por qué Ember
@@ -195,7 +201,7 @@ action = "remove-edge"   # remove-edge | remove-onedrive | pwsh-default | nvidia
 Necesitas **Windows 10/11**, **Rust estable** (edición 2024) y el **Windows SDK**, que trae `rc.exe` para el icono.
 
 ```sh
-git clone <este repo>
+git clone https://github.com/JDULATE/ember.git
 cd ember
 cargo run -p ember                    # depuración, sin pedir administrador
 cargo build --release -p ember        # target/release/ember.exe, pide administrador al abrir
@@ -224,6 +230,14 @@ Para publicar una versión basta con subir una etiqueta `vX.Y.Z`: el workflow `r
 - [x] Más tweaks: anuncios del menú Inicio, tareas de telemetría, drivers de Windows Update, latencia para juegos, NVIDIA
 - [ ] Ejecutable firmado
 - [ ] Actualizaciones automáticas
+
+## 🤝 Contribuir
+
+Los informes de fallos y las ideas son bienvenidos en [Issues](../../issues). Para un tweak nuevo basta con un archivo TOML en [`tweaks/`](tweaks) (mira [Añadir un tweak](#-añadir-un-tweak)) con:
+
+- de dónde sale el cambio (documentación de Microsoft u otro proyecto);
+- cómo se revierte;
+- `cargo test` en verde.
 
 ## 💖 Créditos
 
