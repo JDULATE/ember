@@ -13,7 +13,7 @@ pub trait Tasks {
 mod win {
     use windows::Win32::Foundation::{VARIANT_FALSE, VARIANT_TRUE};
     use windows::Win32::System::Com::{
-        CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
     };
     use windows::Win32::System::TaskScheduler::{IRegisteredTask, ITaskService, TaskScheduler};
     use windows::Win32::System::Variant::VARIANT;
@@ -34,8 +34,9 @@ mod win {
     /// `Ok(None)` when it does not exist.
     fn open(path: &str) -> Result<Option<IRegisteredTask>, Error> {
         unsafe {
-            // Fails harmlessly when the thread already chose a COM model.
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            // Single-threaded, as the window needs on the UI thread; fails harmlessly
+            // when the thread already chose a COM model.
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
             let service: ITaskService =
                 CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER).map_err(|e| err(path, e))?;
             let none = VARIANT::default();

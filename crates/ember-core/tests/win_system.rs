@@ -80,3 +80,15 @@ fn scheduled_tasks_are_read() {
     );
     assert_eq!(sys.task_enabled(r"\NoSuchFolder\X").unwrap(), None);
 }
+
+#[cfg(windows)]
+#[test]
+fn nvidia_settings_are_read_when_there_is_a_card() {
+    use ember_core::nvidia;
+    if !nvidia::available() {
+        return;
+    }
+    // Reading never fails on a PC with the driver; the value is the user's own.
+    println!("power mode: {:?}", nvidia::global(nvidia::POWER_MODE).unwrap());
+    println!("low latency: {:?}", nvidia::global(nvidia::LOW_LATENCY).unwrap());
+}

@@ -192,6 +192,8 @@ pub trait Registry {
     fn delete_key(&mut self, path: &RegPath) -> Result<(), Error>;
     /// Names of the key's direct subkeys; empty when the key is missing.
     fn subkeys(&self, path: &RegPath) -> Result<Vec<String>, Error>;
+    /// The key's values with their names; empty when the key is missing.
+    fn values(&self, path: &RegPath) -> Result<Vec<(String, RawValue)>, Error>;
 }
 
 /// An in-memory Windows (registry, services, power plans) for tests and dry runs.
@@ -285,6 +287,16 @@ impl Registry for MemSystem {
             .collect();
         out.dedup();
         Ok(out)
+    }
+
+    fn values(&self, path: &RegPath) -> Result<Vec<(String, RawValue)>, Error> {
+        let key = path.folded();
+        Ok(self
+            .values
+            .iter()
+            .filter(|((k, _), _)| *k == key)
+            .map(|((_, n), v)| (n.clone(), v.clone()))
+            .collect())
     }
 }
 
@@ -417,6 +429,26 @@ mod win {
         fn subkeys(&self, path: &RegPath) -> Result<Vec<String>, Error> {
             match root(path.hive).open_subkey_with_flags(&path.subkey, KEY_READ | KEY_WOW64_64KEY) {
                 Ok(k) => Ok(k.enum_keys().filter_map(Result::ok).collect()),
+                Err(e) if not_found(&e) => Ok(Vec::new()),
+                Err(e) => Err(err(path, "", e)),
+            }
+        }
+
+        fn values(&self, path: &RegPath) -> Result<Vec<(String, RawValue)>, Error> {
+            match root(path.hive).open_subkey_with_flags(&path.subkey, KEY_READ | KEY_WOW64_64KEY) {
+                Ok(k) => Ok(k
+                    .enum_values()
+                    .filter_map(Result::ok)
+                    .map(|(n, v)| {
+                        (
+                            n,
+                            RawValue {
+                                vtype: v.vtype as u32,
+                                bytes: v.bytes.into_owned(),
+                            },
+                        )
+                    })
+                    .collect()),
                 Err(e) if not_found(&e) => Ok(Vec::new()),
                 Err(e) => Err(err(path, "", e)),
             }

@@ -87,6 +87,7 @@ mod win {
             Action::RemoveEdge => "Microsoft Edge",
             Action::RemoveOnedrive => "OneDrive",
             Action::PwshDefault => "Windows Terminal",
+            Action::NvidiaMaxPerformance | Action::NvidiaLowLatency => "NVIDIA",
         };
         Error::Action {
             what: what.into(),
@@ -210,6 +211,10 @@ mod win {
 
     impl Actions for WinSystem {
         fn action_applied(&self, a: Action) -> Result<bool, Error> {
+            if let Some((id, value)) = a.nvidia_setting() {
+                // No NVIDIA card: simply not applied.
+                return Ok(crate::nvidia::global(id).ok().flatten() == Some(value));
+            }
             Ok(match a {
                 Action::RemoveEdge => !edge_installed(),
                 Action::RemoveOnedrive => onedrive_uninstall().is_none(),
@@ -218,10 +223,17 @@ mod win {
                     .is_some_and(|s| {
                         default_profile(&s).is_some_and(|g| g.eq_ignore_ascii_case(PWSH_PROFILE))
                     }),
+                Action::NvidiaMaxPerformance | Action::NvidiaLowLatency => unreachable!(),
             })
         }
 
         fn apply_action(&mut self, a: Action) -> Result<Option<String>, Error> {
+            if let Some((id, value)) = a.nvidia_setting() {
+                // "default" when the user never changed it: revert resets it.
+                let previous = crate::nvidia::global(id)?;
+                crate::nvidia::set_global(id, value)?;
+                return Ok(Some(previous.map_or("default".into(), |v| v.to_string())));
+            }
             match a {
                 Action::RemoveEdge => {
                     let setup = edge_setup().ok_or_else(|| fail(a, "no está instalado"))?;
@@ -273,10 +285,17 @@ mod win {
                     set_profile(a, PWSH_PROFILE)?;
                     Ok(previous)
                 }
+                Action::NvidiaMaxPerformance | Action::NvidiaLowLatency => unreachable!(),
             }
         }
 
         fn revert_action(&mut self, a: Action, saved: Option<&str>) -> Result<(), Error> {
+            if let Some((id, _)) = a.nvidia_setting() {
+                return match saved.and_then(|s| s.parse::<u32>().ok()) {
+                    Some(v) => crate::nvidia::set_global(id, v),
+                    None => crate::nvidia::reset_global(id),
+                };
+            }
             match a {
                 Action::RemoveEdge => {
                     if !edge_installed() {
@@ -295,6 +314,7 @@ mod win {
                     Ok(())
                 }
                 Action::PwshDefault => set_profile(a, saved.unwrap_or(POWERSHELL5_PROFILE)),
+                Action::NvidiaMaxPerformance | Action::NvidiaLowLatency => unreachable!(),
             }
         }
     }

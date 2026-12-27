@@ -8,11 +8,15 @@ pub mod catalog;
 pub mod cleaner;
 pub mod dns;
 pub mod engine;
+pub mod installer;
 pub mod model;
+pub mod nvidia;
 pub mod power;
+pub mod profiles;
 pub mod registry;
 pub mod run;
 pub mod services;
+pub mod startup;
 pub mod sysinfo;
 pub mod system;
 pub mod tasks;
@@ -44,6 +48,8 @@ pub enum Error {
     Run { cmd: String, msg: String },
     #[error("{what}: {msg}")]
     Action { what: String, msg: String },
+    #[error("perfil: {0}")]
+    Profile(String),
     #[error("DNS ({what}): {msg}")]
     Dns { what: String, msg: String },
     #[error(transparent)]

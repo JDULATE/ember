@@ -791,6 +791,9 @@ mod tests {
         fn subkeys(&self, p: &RegPath) -> Result<Vec<String>, Error> {
             self.inner.subkeys(p)
         }
+        fn values(&self, p: &RegPath) -> Result<Vec<(String, RawValue)>, Error> {
+            self.inner.values(p)
+        }
     }
 
     impl Services for Flaky {
@@ -1255,8 +1258,8 @@ mod tests {
         assert_eq!(e.status(&t).unwrap(), Status::Applied);
         e.revert(&t).unwrap();
         // The one the user had turned off stays off.
-        assert_eq!(e.sys.tasks["\\a\\on"], true);
-        assert_eq!(e.sys.tasks["\\a\\off"], false);
+        assert!(e.sys.tasks["\\a\\on"]);
+        assert!(!e.sys.tasks["\\a\\off"]);
     }
 
     #[test]

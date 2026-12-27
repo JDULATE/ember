@@ -137,6 +137,22 @@ pub enum Action {
     RemoveOnedrive,
     /// Make PowerShell 7 the default profile in Windows Terminal.
     PwshDefault,
+    /// NVIDIA global setting "Power management mode": prefer maximum performance.
+    NvidiaMaxPerformance,
+    /// NVIDIA global setting "Low latency mode": on.
+    NvidiaLowLatency,
+}
+
+impl Action {
+    /// For the NVIDIA settings: the setting id and the value the action sets.
+    pub fn nvidia_setting(self) -> Option<(u32, u32)> {
+        use crate::nvidia::*;
+        match self {
+            Action::NvidiaMaxPerformance => Some((POWER_MODE, POWER_MODE_MAX)),
+            Action::NvidiaLowLatency => Some((LOW_LATENCY, LOW_LATENCY_ON)),
+            _ => None,
+        }
+    }
 }
 
 /// A tweak, loaded from one TOML file.
@@ -184,7 +200,15 @@ impl Tweak {
             || !self.apps.is_empty()
             || !self.run.is_empty()
             || !self.tasks.is_empty()
-            || matches!(self.action, Some(Action::RemoveEdge | Action::RemoveOnedrive))
+            || matches!(
+                self.action,
+                Some(
+                    Action::RemoveEdge
+                        | Action::RemoveOnedrive
+                        | Action::NvidiaMaxPerformance
+                        | Action::NvidiaLowLatency
+                )
+            )
             || self.registry.iter().any(|op| op.path.hive.needs_admin())
     }
 
