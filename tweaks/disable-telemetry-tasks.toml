@@ -1,0 +1,26 @@
+id = "disable-telemetry-tasks"
+title = "Desactivar tareas programadas de telemetría"
+description = "Apaga las tareas que recogen y envían datos de uso a Microsoft: Compatibility Appraiser, el programa de mejora de la experiencia (CEIP), el diagnóstico de disco, Feedback y la cola de informes de errores. Revertir vuelve a activar solo las que estaban activas."
+category = ["Privacy", "Performance"]
+risk = "safe"
+recommended = true
+credit = "WinUtil de Chris Titus Tech"
+
+# Left on purpose: StartupAppTask (Task Manager's startup impact),
+# SdbinstMergeDbTask (compatibility fixes for old programs) and the Family
+# Safety tasks (parental controls).
+tasks = [
+    { path = '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser' },
+    { path = '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser Exp' },
+    { path = '\Microsoft\Windows\Application Experience\ProgramDataUpdater' },
+    { path = '\Microsoft\Windows\Application Experience\MareBackup' },
+    { path = '\Microsoft\Windows\Application Experience\PcaPatchDbTask' },
+    { path = '\Microsoft\Windows\Autochk\Proxy' },
+    { path = '\Microsoft\Windows\Customer Experience Improvement Program\Consolidator' },
+    { path = '\Microsoft\Windows\Customer Experience Improvement Program\UsbCeip' },
+    { path = '\Microsoft\Windows\Customer Experience Improvement Program\KernelCeipTask' },
+    { path = '\Microsoft\Windows\DiskDiagnostic\Microsoft-Windows-DiskDiagnosticDataCollector' },
+    { path = '\Microsoft\Windows\Feedback\Siuf\DmClient' },
+    { path = '\Microsoft\Windows\Feedback\Siuf\DmClientOnScenarioDownload' },
+    { path = '\Microsoft\Windows\Windows Error Reporting\QueueReporting' },
+]

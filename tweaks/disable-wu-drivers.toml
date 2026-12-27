@@ -1,0 +1,16 @@
+id = "disable-wu-drivers"
+title = "Que Windows Update no instale drivers"
+description = "Impide que Windows Update sustituya tus drivers (gráfica, audio, chipset) por versiones suyas, a menudo más viejas. Tendrás que actualizarlos tú desde la web del fabricante."
+category = ["GPU", "General"]
+risk = "caution"
+credit = "Documentación de Microsoft (ExcludeWUDriversInQualityUpdate)"
+
+[[registry]]
+path = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+name = "ExcludeWUDriversInQualityUpdate"
+value = { dword = 1 }
+[[registry]]
+path = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching'
+name = "SearchOrderConfig"
+value = { dword = 0 }
+revert = { dword = 1 }

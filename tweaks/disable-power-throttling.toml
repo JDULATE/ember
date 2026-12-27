@@ -1,0 +1,13 @@
+id = "disable-power-throttling"
+title = "Desactivar la limitación de energía"
+description = "Windows deja de bajar la frecuencia de los programas en segundo plano para ahorrar energía. Útil para renderizar, compilar o streamear con el juego en primer plano. En portátiles gasta más batería."
+category = ["Performance"]
+risk = "caution"
+reboot_required = true
+credit = "WinUtil de Chris Titus Tech"
+
+[[registry]]
+path = 'HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling'
+name = "PowerThrottlingOff"
+value = { dword = 1 }
+on_revert = "delete-value"

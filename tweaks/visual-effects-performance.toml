@@ -1,0 +1,50 @@
+id = "visual-effects-performance"
+title = "Efectos visuales para rendimiento"
+description = "Quita animaciones, sombras, transparencias y la vista previa de Aero Peek, como «Ajustar para obtener el mejor rendimiento», pero conservando el suavizado de fuentes y las miniaturas. Se nota en PCs modestos. Cierra sesión para verlo entero."
+category = ["Performance", "Appearance"]
+risk = "safe"
+restart_explorer = true
+reboot_required = true
+credit = "WinUtil de Chris Titus Tech"
+
+# Windows' own "best performance" mask, with font smoothing kept on.
+[[registry]]
+path = 'HKCU\Control Panel\Desktop'
+name = "UserPreferencesMask"
+value = { binary = [144, 18, 3, 128, 16, 0, 0, 0] }
+revert = { binary = [158, 30, 7, 128, 18, 0, 0, 0] }
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects'
+name = "VisualFXSetting"
+value = { dword = 3 }
+on_revert = "delete-value"
+[[registry]]
+path = 'HKCU\Control Panel\Desktop\WindowMetrics'
+name = "MinAnimate"
+value = { string = "0" }
+revert = { string = "1" }
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "TaskbarAnimations"
+value = { dword = 0 }
+revert = { dword = 1 }
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ListviewAlphaSelect"
+value = { dword = 0 }
+revert = { dword = 1 }
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+name = "ListviewShadow"
+value = { dword = 0 }
+revert = { dword = 1 }
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+name = "EnableTransparency"
+value = { dword = 0 }
+revert = { dword = 1 }
+[[registry]]
+path = 'HKCU\Software\Microsoft\Windows\DWM'
+name = "EnableAeroPeek"
+value = { dword = 0 }
+revert = { dword = 1 }
