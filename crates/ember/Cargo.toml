@@ -20,3 +20,4 @@ slint = { version = "1.19", default-features = false, features = [
 [build-dependencies]
 slint-build = "1.19"
 embed-manifest = "1.5"
+embed-resource = "3"
